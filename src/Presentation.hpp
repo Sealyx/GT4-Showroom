@@ -111,4 +111,12 @@ namespace gt4
     {
         return ivfLightMarker(rgb) || rgb == 0x01FFFF ? 0xFFFFFF : rgb;
     }
+    inline float capturedLampAlpha(uint8_t original,float captured,const char* texture,const char* node){
+        if(original!=255 || captured!=0.f || !texture)return captured;
+        std::string name=texture;for(auto& c:name)c=char(std::tolower(static_cast<unsigned char>(c)));
+        if(name!="vehiclelights128")return captured;
+        std::string frame=node?node:"";for(auto& c:frame)c=char(std::tolower(static_cast<unsigned char>(c)));
+        if(frame.find("_on")!=std::string::npos || frame.find(":on")!=std::string::npos)return captured;
+        return 1.f;
+    }
 }

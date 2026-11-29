@@ -14,6 +14,7 @@ namespace gt4
         Softbox,
         Ribbons,
         Wave,
+        HotPursuit = 3,
         Custom = 4
     };
 
@@ -25,7 +26,7 @@ namespace gt4
     };
 
     inline constexpr std::array<const char*, 5> studioViewSceneNames = {
-        "Softbox Studio", "Ribbon Studio", "Wave Studio", nullptr, "Custom Studio"};
+        "Softbox Studio", "Ribbon Studio", "Wave Studio", "Hot Pursuit", "Custom Studio"};
 
     inline bool studioViewWaveScene(StudioViewScene scene)
     {
@@ -100,12 +101,9 @@ namespace gt4
         void validate()
         {
             scene = StudioViewScene(std::clamp(int(scene), 0, int(studioViewSceneNames.size()) - 1));
-            if (int(scene) == 3) {
-                scene = StudioViewScene::Wave;
-            }
             floorQuality=std::clamp(floorQuality,-1,4);vehicleQuality=std::clamp(vehicleQuality,-1,4);
             inheritedFloorQuality=std::clamp(inheritedFloorQuality,-1,4);
-            showroomBackground=std::clamp(showroomBackground,-1,studioBackgroundCount-1);showroomStyle=std::clamp(showroomStyle,-1,1);
+            showroomBackground=std::clamp(showroomBackground,-1,studioBackgroundCount-1);showroomStyle=std::clamp(showroomStyle,-1,studioStyleCount-1);
             palette = std::clamp(palette, 0, int(studioViewPalettes.size()) - 1);
             wallColor = std::clamp(wallColor, -1, studioViewWhite);
             floorColor = std::clamp(floorColor, -1, studioViewWhite);
@@ -132,11 +130,11 @@ namespace gt4
     inline constexpr double studioEntryDelay = 2.;
 
     inline int studioBackdropCode(const StudioViewSettings& v,int style,int background) {
-        return v.inheritStudio?(v.showroomStyle==1||(v.showroomStyle<0&&style==1)?200:100+(v.showroomBackground<0?background:v.showroomBackground)):int(v.scene);
+        return v.inheritStudio&&(v.showroomStyle==2||(v.showroomStyle<0&&style==2))?3:v.inheritStudio?(v.showroomStyle==1||(v.showroomStyle<0&&style==1)?200:100+(v.showroomBackground<0?background:v.showroomBackground)):int(v.scene);
     }
-    inline bool animatedStudioBackdrop(int code) {return code==100+DefaultBackground||code==200||code==1||code==2;}
+    inline bool animatedStudioBackdrop(int code) {return code==100+DefaultBackground||code==200||code==1||code==2||code==3;}
     inline std::vector<int> studioBackdropChoices(bool animated) {
-        if(animated)return {100+DefaultBackground,200,1,2};
+        if(animated)return {100+DefaultBackground,200,1,2,3};
         std::vector<int> codes;for(int i=1;i<studioBackgroundCount;++i)codes.push_back(100+i);
         codes.push_back(0);codes.push_back(4);return codes;
     }

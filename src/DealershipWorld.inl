@@ -11,7 +11,9 @@ bool dealerSeatPending = false;
 
 void readGalleryAccess()
 {
-    variantConfig.load(std::filesystem::path(base)/L"GT4Showroom/variants.ini");
+    purchasePrices.load(std::filesystem::path(base)/L"GT4Showroom/settings/prize-vanilla.ini",
+                        std::filesystem::path(base)/L"GT4Showroom/settings/prize-addon.ini");
+    variantConfig.load(std::filesystem::path(base)/L"GT4Showroom/settings/variants.ini");
     for (int i=1;i<int(std::size(galleries));++i) {
         galleryEnabled[i] = readGallery(ini.c_str(), Gallery(i)).enabled;
     }

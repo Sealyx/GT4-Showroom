@@ -3,15 +3,26 @@
 #include "VehicleLogos.hpp"
 #include <fstream>
 #include <map>
+#include <future>
+#include <chrono>
 
 namespace gt4 {
 class BackgroundArtwork {
     struct Record { unsigned w=0,h=0;D3DFORMAT format=D3DFMT_UNKNOWN;uint32_t length=0;uint64_t offset=0; };
-    struct Cached { IDirect3DTexture9* texture=nullptr;bool checked=false,original=false;uint64_t used=0;size_t bytes=0; };
+    struct Cached { IDirect3DTexture9* texture=nullptr;bool checked=false,original=false;uint64_t used=0;size_t bytes=0;std::vector<uint8_t> pixels; };
     std::filesystem::path path;
     bool indexed=false;
     std::map<std::string,Record> records;
-    std::array<Cached,16> cache{};
+    std::array<Cached,17> cache{};
+    struct Read {int preset=-1;bool okay=false,original=false;std::vector<uint8_t> pixels;};
+    std::future<Read> pending;
+    void pump(){
+        if(!pending.valid() || pending.wait_for(std::chrono::seconds(0))!=std::future_status::ready)return;
+        Read result;try{result=pending.get();}catch(...){return;}
+        if(result.preset<0 || result.preset>=int(cache.size()))return;
+        auto& slot=cache[size_t(result.preset)];slot.original=result.original;slot.checked=result.original||!result.okay;
+        slot.pixels=std::move(result.pixels);
+    }
     static uint32_t u32(const uint8_t* p) {uint32_t n;std::memcpy(&n,p,4);return n;}
     static unsigned u16(const uint8_t* p) {uint16_t n;std::memcpy(&n,p,2);return n;}
     static uint32_t checksum(const std::vector<uint8_t>& pixels) {
@@ -51,17 +62,27 @@ class BackgroundArtwork {
         }
     }
     IDirect3DTexture9* texture(IDirect3DDevice9* device,int preset,uint64_t frame) {
-        auto& slot=cache[size_t(preset)];slot.used=frame;
+        pump();auto& slot=cache[size_t(preset)];slot.used=frame;
         if(slot.checked)return slot.texture;
-        slot.checked=true;index();
-        const auto found=records.find(backgroundArtworkNames[size_t(preset)]);if(found==records.end())return nullptr;
-        const auto& record=found->second;
-        std::vector<uint8_t> pixels;
-        try {pixels.resize(record.length);}catch(const std::bad_alloc&){return nullptr;}
-        std::ifstream file(path,std::ios::binary);file.seekg(std::streamoff(record.offset));
-        if(!file.read(reinterpret_cast<char*>(pixels.data()),std::streamsize(pixels.size())))return nullptr;
-        if(record.format==D3DFMT_A8R8G8B8 && record.w==3840 && record.h==2160 &&
-           checksum(pixels)==backgroundArtworkChecksums[size_t(preset)]){slot.original=true;return nullptr;}
+        index();
+        const auto found=records.find(backgroundArtworkNames[size_t(preset)]);
+        if(found==records.end()){slot.checked=true;return nullptr;}
+        const auto record=found->second;
+        if(slot.pixels.empty()){
+            if(!pending.valid()){
+                const auto filePath=path;
+                try{pending=std::async(std::launch::async,[record,filePath,preset]{
+                    Read result;result.preset=preset;
+                    try{result.pixels.resize(record.length);}catch(...){return result;}
+                    std::ifstream file(filePath,std::ios::binary);file.seekg(std::streamoff(record.offset));
+                    result.okay=bool(file.read(reinterpret_cast<char*>(result.pixels.data()),std::streamsize(result.pixels.size())));
+                    if(result.okay && record.format==D3DFMT_A8R8G8B8 && record.w==3840 && record.h==2160 && checksum(result.pixels)==backgroundArtworkChecksums[size_t(preset)]){result.original=true;result.pixels.clear();}
+                    return result;
+                });}catch(...){slot.checked=true;}
+            }
+            return nullptr;
+        }
+        slot.checked=true;auto pixels=std::move(slot.pixels);
         size_t total=record.length;
         for(const auto& other:cache)if(other.texture)total+=other.bytes;
         while(total>128*1024*1024) {
@@ -89,10 +110,10 @@ public:
     int status(int preset) const {const auto& slot=cache.at(size_t(preset));return !slot.checked?0:slot.original?1:slot.texture?2:3;}
 #endif
     ~BackgroundArtwork(){reset();}
-    void reset() {for(auto& slot:cache){if(slot.texture)slot.texture->Release();slot={};}records.clear();indexed=false;}
+    void reset() {if(pending.valid()){pending.wait();try{(void)pending.get();}catch(...){}}for(auto& slot:cache){if(slot.texture)slot.texture->Release();slot={};}records.clear();indexed=false;}
     void setPath(const std::filesystem::path& next){if(path!=next){reset();path=next;}}
     bool draw(IDirect3DDevice9* device,float w,float h,int preset,float ground,float opacity,uint64_t frame) {
-        if(preset<2 || preset>=16 || opacity<=0)return false;
+        if(preset<2 || preset>=17 || opacity<=0)return false;
         auto* image=texture(device,preset,frame);if(!image)return false;
         IDirect3DStateBlock9* state=nullptr;
         if(FAILED(device->CreateStateBlock(D3DSBT_ALL,&state)) || !state)return false;

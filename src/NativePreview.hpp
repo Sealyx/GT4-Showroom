@@ -119,6 +119,13 @@ namespace gt4::nativePreview
         }
     }
     inline std::unordered_map<void*, int> markerSlots;
+    inline std::unordered_map<void*,uint8_t> lampAlpha;
+    inline void inspectLampCapture(const char* node,const char* texture,uint8_t original,uint8_t captured,bool restored){
+        if(!diagnostic)return;
+        char detail[256]{};std::snprintf(detail,sizeof(detail),"Lamp capture: model=%d node=%s texture=%s originalAlpha=%u capturedAlpha=%u restoredOpaqueLens=%d",lastModel,node?node:"",texture?texture:"",unsigned(original),unsigned(captured),restored);
+        diagnostic(detail);
+    }
+
 
     struct MaterialPin
     {
@@ -189,6 +196,7 @@ namespace gt4::nativePreview
                 ++tr;
             }
             const uint32_t rgb = ((p.color & 255) << 16) | (p.color & 0xFF00) | ((p.color >> 16) & 255);
+            if(ivfLightMarker(rgb))lampAlpha[m]=uint8_t(p.color>>24);
             constexpr uint32_t markers[] = {0x3CFF00, 0xFF00AF, 0x00FFFF, 0xFF00FF};
             for (int k = 0; k < 4; ++k) {
                 if (rgb == markers[k]) {
@@ -247,6 +255,8 @@ namespace gt4::nativePreview
                     frames = cinematicNative::captureBikeSteering(entity, kind, result->bikeSteering);
                 }
                 game::Extract extract{result.get(), 0, frameVisible, &markerSlots};
+                extract.lampAlpha=&lampAlpha;
+                extract.observeLamp=diagnostic?inspectLampCapture:nullptr;
                 inspectedDirtTextures.clear();
                 extract.observeTexture = diagnostic ? inspectDirtTexture : nullptr;
                 extract.componentFrames = &frames;
@@ -401,7 +411,7 @@ namespace gt4::nativePreview
             prepare(vehicle);
         }
         const float preparedDirt = game::field<float>(vehicle, 0x4B0);
-        markerSlots.clear();
+        markerSlots.clear();lampAlpha.clear();
         Pins pins;
         reinterpret_cast<void*(__cdecl*)(void*, void*(__cdecl*)(void*, void*), void*)>(0x749B70)(clump, pinAtomic,
                                                                                                  &pins);
@@ -461,7 +471,7 @@ namespace gt4::nativePreview
                 return true;
             });
         target = nullptr;
-        markerSlots.clear();
+        markerSlots.clear();lampAlpha.clear();
         if (saved) {
             saved->Apply();
             saved->Release();

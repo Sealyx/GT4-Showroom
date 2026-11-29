@@ -44,6 +44,7 @@ namespace gt4
         CarLogo,
         BrandLogo,
         DealershipLogo,
+        CollectionLogo,
         Extra1,
         Extra2,
         VehFuncsExtra,
@@ -175,6 +176,7 @@ namespace gt4
         Logos,
         BrandLogo,
         DealershipLogo,
+        CollectionLogo,
         CarLogo,
         Extras,
         Extra1,
@@ -303,6 +305,8 @@ namespace gt4
         std::array<std::vector<std::string>, 3> extras;
         bool selectionExtras = false;
         std::array<int, 3> extraChoice{{0, 0, 0}};
+        bool collectionLogo=true;
+
         bool shadows = true, carLogo = false, brandLogo = false,
              displayModelId = false, displayModelName = false;
         int order = 0, countryFilter = -1, classFilter = -1;
@@ -562,7 +566,8 @@ namespace gt4
                 }
                 case MenuBranch::ShowroomStyle:
                     return {{"Default", StudioAction::ShowroomStyle, 0, MenuBranch::None, styleChoice == 0},
-                            {"Prologue", StudioAction::ShowroomStyle, 1, MenuBranch::None, styleChoice == 1}};
+                            {"Prologue", StudioAction::ShowroomStyle, 1, MenuBranch::None, styleChoice == 1},
+                            {"Hot Pursuit", StudioAction::ShowroomStyle, 2, MenuBranch::None, styleChoice == 2}};
                 case MenuBranch::Music:
                     {
                         std::vector<MenuItem> tracks;
@@ -579,7 +584,7 @@ namespace gt4
                         for (int index : {DefaultBackground, StaticBackground, RedBackground, DarkGrayBackground,
                                           BrushedSteelBackground, DarkGraphiteBackground, WarmBackground, AgedConcreteBackground,
                                           WeatheredSlateBackground, HorizontalBrushedBackground, CrackedPlasterBackground,
-                                          VerticalBrushedBackground, MidnightSlateBackground, SmokySteelBackground, BlueMistBackground}) {
+                                          VerticalBrushedBackground, MidnightSlateBackground, SmokySteelBackground, BlueMistBackground, PearlLavenderBackground}) {
                             rows.push_back({studioBackgroundNames[size_t(index)], StudioAction::Background, index,
                                             MenuBranch::None, backgroundChoice == index});
                         }
@@ -684,8 +689,10 @@ namespace gt4
                             {"Off", StudioAction::Shadows, 0, MenuBranch::None, !shadows}};
                 case MenuBranch::Logos: {
                     std::vector<MenuItem> rows{{"Manufacturer",StudioAction::None,-1,MenuBranch::BrandLogo,brandLogo},{"Name",StudioAction::None,-1,MenuBranch::CarLogo,carLogo}};
+                    if(!dealershipContext)rows.push_back({"Collection",StudioAction::None,-1,MenuBranch::CollectionLogo,collectionLogo});
                     if(dealershipContext)rows.push_back({"Dealership",StudioAction::None,-1,MenuBranch::DealershipLogo,dealershipLogo});return rows;
                 }
+                case MenuBranch::CollectionLogo:return {{"On",StudioAction::CollectionLogo,1,MenuBranch::None,collectionLogo},{"Off",StudioAction::CollectionLogo,0,MenuBranch::None,!collectionLogo}};
                 case MenuBranch::DealershipLogo:return {{"On",StudioAction::DealershipLogo,1,MenuBranch::None,dealershipLogo},{"Off",StudioAction::DealershipLogo,0,MenuBranch::None,!dealershipLogo}};
                 case MenuBranch::BrandLogo:
                     return {{"On", StudioAction::BrandLogo, 1, MenuBranch::None, brandLogo},
@@ -1169,7 +1176,7 @@ namespace gt4
 
         void syncMenuPresentation()
         {
-            menu.dealershipLogo=dealershipLogo;
+            menu.collectionLogo=collectionLogo;menu.dealershipLogo=dealershipLogo;
             menu.backgroundChoice = backgroundStyle();
             menu.styleChoice = showroomStyle;
             menu.floorReflections = floorReflections();
@@ -1241,6 +1248,8 @@ namespace gt4
                                            : classFilter < 0 || classFilter == index;
             return hasCountry && hasClass;
         }
+        bool collectionLogo=true;
+        int hotPursuitWall=-1,hotPursuitFloor=-1,hotPursuitLighting=0;
         bool carLogo = false, brandLogo = false, displayModelId = false, displayModelName = false;
         double pointerMoved = 0;
         bool countryShortcut = false, shortcutPresentationPriority = false;
@@ -1295,6 +1304,7 @@ namespace gt4
             result.sortMode = sortMode;
             result.countryFilter = countryFilter;
             result.classFilter = classFilter;
+            result.collectionLogo=collectionLogo;result.hotPursuitWall=hotPursuitWall;result.hotPursuitFloor=hotPursuitFloor;result.hotPursuitLighting=hotPursuitLighting;
             result.carLogo = carLogo;
             result.brandLogo = brandLogo;
             result.displayModelId = displayModelId;
@@ -1321,6 +1331,7 @@ namespace gt4
             sortMode = preferences.sortMode;
             countryFilter = preferences.countryFilter;
             classFilter = preferences.classFilter;
+            collectionLogo=preferences.collectionLogo;hotPursuitWall=preferences.hotPursuitWall;hotPursuitFloor=preferences.hotPursuitFloor;hotPursuitLighting=preferences.hotPursuitLighting;
             carLogo = preferences.carLogo;
             brandLogo = preferences.brandLogo;
             displayModelId = preferences.displayModelId;

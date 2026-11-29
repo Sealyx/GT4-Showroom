@@ -82,7 +82,7 @@ Right mouse opens the sidebar and never substitutes for Backspace. The pointer e
 - `[Countries]`: add-on model IDs or names; an unassigned add-on has a white badge.
 - `[Logos] Car=0` and `Manufacturer=0`: independent switches, both off by default. Put `car.png` and/or `brand.png` in `logos/<internal model name>/`. Each missing/invalid image falls back to its own text. All 212 vanilla folders are provided, including non-car vehicles; `cheetah` contains the sample images.
 - `[SecretUnlocks]`: `Model`, `EnableModkit`, `EnablePaintjob` and `EnableAbilities` configure REALBIG. Eligible vehicles must be visible and installed; tuning/paintjobs must exist for that vehicle. Each enabled reward gets one random heavy-ramming or bullet/explosion-proof ability.
-- `GT4Showroom/vehicles.ini`: optional display metadata and paint names. `favorites.ini` stores personal Favorites and ordering; it is not replaced by a fresh personal Favorites file.
+- `GT4Showroom/settings/vehicles.ini`: optional display metadata and paint names. `favorites.ini` stores personal Favorites and ordering; it is not replaced by a fresh personal Favorites file.
 
 In Cinematic, Space or clicking the car toggles rotation; drag the car to orbit and use the wheel to zoom. Backspace returns. Enter `ENTHUSIA`, `GT4` or `REALBIG` in model search for the alternate preview, normal preview or configured bonus vehicle.
 
@@ -96,6 +96,15 @@ The editable `icons.txd` textures `prologue-arrow-left` and `prologue-arrow-righ
 
 ## Vehicle variants
 
-`GT4Showroom/variants.ini` maps a base vehicle section to a comma-separated `Variant=` list. Both the section and each value accept a model ID or model name. Example: `[sabre]` with `Variant=sabretur`. The original model is always the first choice. Configured variant models are hidden from normal browsing and searches; globally excluded models remain unavailable. Missing models are skipped. With no available variants, selection proceeds directly to Colors as before.
+`GT4Showroom/settings/variants.ini` maps a base vehicle section to a comma-separated `Variant=` list. Both the section and each value accept a model ID or model name. Example: `[sabre]` with `Variant=sabretur`. The original model is always the first choice. Configured variant models are hidden from normal browsing and searches; globally excluded models remain unavailable. Missing models are skipped. With no available variants, selection proceeds directly to Colors as before.
 
 Variants precede Colors in both styles. Use left/right, mouse wheel or the side arrows, then RETURN to continue. Backspace from Colors returns to Variants; returning to main browsing restores the base vehicle. Each variant uses its own paints, liveries, extras and purchase price. A variant marked `ignore` in vehicle data inherits its base class. Existing valid classes remain unchanged.
+
+
+### Editable settings and purchase prices
+
+Asset-folder INIs are stored in `GT4Showroom/settings/`: `settings.ini`, `variants.ini`, personal `favorites.ini` when populated, and `prize-vanilla.ini` and `prize-addon.ini`. Optional `vehicles.ini` metadata also belongs there. The main `GT4Showroom.ini` stays beside the ASI. On upgrade, old asset-root INIs are moved automatically; an existing destination retains its values and receives missing keys. Empty Favorites files are not generated.
+
+`prize-vanilla.ini` and `prize-addon.ini` overrides dealership purchase prices in whole US dollars. A section accepts the native model name or installed numeric model ID. Example: `[cheetah]` with `Prize=208,400`. Within each file, a matching numeric-ID section takes priority over a name section. Valid add-on-file overrides take priority over the vanilla file. The supplied add-on file is empty. Negative, malformed or overflowing amounts are ignored. Missing overrides use the existing native handling price, including add-on vehicles. Reopen the showroom after editing. Display, invoice and payment all use the selected vehicle's resolved price. Keyboard and Wang Cars free spawning remain free.
+
+The supplied 212 original-model entries are editable estimates in 1992-era US dollars, inspired by comparable real vehicles and period price anchors. Fictional hybrids, used classics, prototypes and special equipment do not have a single exact real-world retail price; their values are explicitly estimates. Installed replacements may use the original model name while depicting a different vehicle, so adjust their entries as appropriate.

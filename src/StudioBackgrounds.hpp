@@ -7,14 +7,14 @@ namespace gt4
     enum StudioBackground { DefaultBackground, RedBackground, DarkGrayBackground,
                             StaticBackground, BrushedSteelBackground, DarkGraphiteBackground, WarmBackground, IndustrialGarageBackground, AgedConcreteBackground, WeatheredSlateBackground,
                             HorizontalBrushedBackground, CrackedPlasterBackground, VerticalBrushedBackground,
-                            MidnightSlateBackground, SmokySteelBackground, BlueMistBackground };
-    inline constexpr std::array<const char*,16> studioBackgroundNames{
+                            MidnightSlateBackground, SmokySteelBackground, BlueMistBackground, PearlLavenderBackground };
+    inline constexpr std::array<const char*,17> studioBackgroundNames{
         "Default", "Red", "Dark Gray", "Static", "Brushed Steel", "Dark Graphite", "Wooden Taupe", "Industrial Garage", "Aged Concrete", "Weathered Slate", "Horizontal Brushed",
-        "Cracked Plaster", "Vertical Brushed", "Midnight Slate", "Smoky Steel", "Blue Mist"
+        "Cracked Plaster", "Vertical Brushed", "Midnight Slate", "Smoky Steel", "Blue Mist", "Pearl Lavender"
     };
     inline constexpr int studioBackgroundCount = int(studioBackgroundNames.size());
     // Even slots belong to backgrounds and odd slots to alternate styles. Append new IDs to keep saved slots stable
-    inline constexpr int studioStyleCount = 2;
+    inline constexpr int studioStyleCount = 3;
     inline constexpr size_t reflectionPresetCount = 2 * (studioBackgroundCount > studioStyleCount - 1
         ? studioBackgroundCount : studioStyleCount - 1);
     inline constexpr uint8_t inheritedFloorQuality = 255;

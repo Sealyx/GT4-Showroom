@@ -3,6 +3,8 @@
 #include <d3d9.h>
 #include <d3dcompiler.h>
 #include <algorithm>
+#include <future>
+#include <atomic>
 #include <cstdint>
 #include <cwchar>
 #include <cstring>
@@ -401,6 +403,8 @@ float4 compositePixel(float2 uv : TEXCOORD0) : COLOR0
 #include "Showroom.hpp"
 #include <array>
 #include <algorithm>
+#include <future>
+#include <atomic>
 #include <chrono>
 #include <map>
 #include <vector>
@@ -502,12 +506,20 @@ namespace gt4
             const float reach = radius * 14.f;
             float enclosed = 0, blocked = 0, total = 0;
             for (int i = 0; i < 32; ++i) {
-                const float z = 1.f - 2.f * (float(i) + .5f) / 32.f;
-                const float r = std::sqrt(std::max(0.f, 1 - z * z));
-                const float angle = float(i) * 2.39996323f;
-                const V3 direction{r * std::cos(angle), r * std::sin(angle), z};
+                static const auto rays=[]{
+                    std::array<V3,32> result{};
+                    for(int j=0;j<32;++j){
+                        const float z=1.f-2.f*(float(j)+.5f)/32.f;
+                        const float r=std::sqrt(std::max(0.f,1-z*z));
+                        const float angle=float(j)*2.39996323f;
+                        result[size_t(j)]={r*std::cos(angle),r*std::sin(angle),z};
+                    }
+                    return result;
+                }();
+                const V3 direction=rays[size_t(i)];
                 const float distance = trace(origin, direction, reach);
                 enclosed += distance < reach ? 1.f : 0.f;
+                if(enclosed+float(31-i)<=20.f)return 0.f;
                 const float weight = std::max(0.f, dot(normal, direction));
                 total += weight;
                 blocked += weight * std::max(0.f, 1.f - distance / (radius * 2.5f));
@@ -548,6 +560,39 @@ namespace gt4
         }
 
         bool ready() const { return pending.empty() && cursor == samples.size(); }
+        void finishParallel(const std::atomic<bool>& cancel)
+        {
+            while(!pending.empty() && !cancel.load())step(.05);
+            if(cancel.load())return;
+            std::map<std::array<int,6>,size_t> unique;
+            std::vector<size_t> jobs,indices(samples.size(),size_t(-1));
+            const float cell=radius*.015f;
+            for(size_t i=0;i<samples.size();++i){
+                if(!samples[i].opaque)continue;
+                const auto& s=samples[i];
+                const std::array<int,6> key{{int(std::round(s.position.x/cell)),int(std::round(s.position.y/cell)),int(std::round(s.position.z/cell)),int(std::round(s.normal.x*16)),int(std::round(s.normal.y*16)),int(std::round(s.normal.z*16))}};
+                auto found=unique.find(key);
+                if(found==unique.end()){
+                    if(unique.size()>=65536){indices[i]=jobs.size();jobs.push_back(i);continue;}
+                    found=unique.emplace(key,jobs.size()).first;jobs.push_back(i);
+                }
+                indices[i]=found->second;
+            }
+            std::vector<float> result(jobs.size());std::atomic<size_t> next{0};
+            const auto process=[&]{
+                while(!cancel.load()){
+                    const size_t at=next.fetch_add(1);if(at>=jobs.size())break;
+                    result[at]=sample(samples[jobs[at]]);
+                }
+            };
+            std::vector<std::future<void>> workers;
+            for(int i=0;i<3;++i)workers.push_back(std::async(std::launch::async,process));
+            process();for(auto& worker:workers)worker.get();
+            if(cancel.load())return;
+            for(size_t i=0;i<samples.size();++i)values[i]=indices[i]==size_t(-1)?0.f:result[indices[i]];
+            cursor=samples.size();
+        }
+
 
         // no worker touches game or D3D objects; queries advance on a small frame budget
         void step(double milliseconds = 1.)

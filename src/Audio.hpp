@@ -18,6 +18,8 @@
 #include <vector>
 #include <cstring>
 #include <new>
+#include <future>
+#include <chrono>
 #include <string_view>
 
 namespace gt4
@@ -137,7 +139,12 @@ namespace gt4
         IDirectSound8* ds = nullptr;
         IDirectSoundBuffer* bed = nullptr;
         IDirectSoundBuffer* shopBed = nullptr;
-        int musicTrack = 1;
+        int musicTrack = 1,loadedMusicTrack=1,pendingMusicTrack=0,failedMusicTrack=0;
+        std::wstring musicFolder;
+        uint64_t musicRequestedAt=0;
+        struct MusicDecode {PcmClip clip;PcmReadError error=PcmReadError::None;bool okay=false;};
+        std::future<MusicDecode> pendingMusic;
+
         bool shopMusic = false, shopBedTried = false;
         IDirectSoundBuffer* prize = nullptr;
         bool prizeActive = false, prizePlaying = false, prizeResume = false;
@@ -148,7 +155,7 @@ namespace gt4
         std::array<IDirectSoundBuffer*, effectFiles.size()> clips{};
         std::array<Voice, 16> voices{};
         uint64_t serial = 0, previous = 0;
-        bool musicStarted = false, bedPlaying = false;
+        bool musicStarted = false, bedPlaying = false,waitForChosenTrack=false;
         float musicGain = 0;
         std::array<AudioFault, 16> faults{};
         size_t faultsStored = 0, faultsReported = 0;
@@ -206,6 +213,10 @@ namespace gt4
                 fault(mp3 ? "mp3-decode" : "wave-load", name, code, decoder);
                 return nullptr;
             }
+            return bufferFromPcm(c,name,music);
+        }
+        IDirectSoundBuffer* bufferFromPcm(PcmClip& c,const std::wstring& name,bool music){
+            if(!ds || c.bytes.empty())return nullptr;
             DSBUFFERDESC desc{};
             desc.dwSize = sizeof(desc);
             desc.dwFlags = DSBCAPS_CTRLVOLUME | DSBCAPS_GLOBALFOCUS | DSBCAPS_LOCSOFTWARE;
@@ -254,6 +265,8 @@ namespace gt4
 
         void playBed()
         {
+            if(waitForChosenTrack && !shopMusic && loadedMusicTrack!=musicTrack)return;
+            if(!shopMusic && loadedMusicTrack==musicTrack)waitForChosenTrack=false;
             auto* active = activeBed();
             if (!active) {
                 return;
@@ -476,22 +489,40 @@ namespace gt4
 
         void chooseMusic(int track, HWND window, const std::wstring& folder)
         {
-            track = validatedMusicTrack(track);
-            if (musicTrack == track && bed) { return; }
-            if (bed) { bed->Stop(); bed->Release(); bed = nullptr; }
-            musicTrack = track;
-            musicStarted = false;
-            if (!shopMusic) { bedPlaying = false; musicGain = 0; }
-            init(window, folder);
-            if (running && focused && !shopMusic && !prizeActive && !failureActive) { playBed(); }
+            track=validatedMusicTrack(track);
+            musicFolder=folder;
+            if(musicTrack==track && bed)return;
+            musicTrack=track;failedMusicTrack=0;musicRequestedAt=GetTickCount64();
+            if(!ds){init(window,folder);loadedMusicTrack=musicTrack;}
+        }
+        void pumpMusic(){
+            if(pendingMusic.valid() && pendingMusic.wait_for(std::chrono::seconds(0))==std::future_status::ready){
+                MusicDecode decoded;
+                try{decoded=pendingMusic.get();}catch(...){decoded.okay=false;}
+                if(pendingMusicTrack==musicTrack){
+                    const auto name=musicFolder+L"track-"+std::to_wstring(musicTrack)+L".wav";
+                    auto* next=decoded.okay?bufferFromPcm(decoded.clip,name,true):nullptr;
+                    if(next){if(bed){bed->Stop();bed->Release();}bed=next;loadedMusicTrack=musicTrack;musicStarted=false;if(!shopMusic){bedPlaying=false;musicGain=0;if(running&&focused&&!prizeActive&&!failureActive)playBed();}}
+                    else{failedMusicTrack=musicTrack;fault("track-load",name,E_FAIL,decoded.error);}
+                }
+            }
+            if(ds && !pendingMusic.valid() && musicTrack!=loadedMusicTrack && musicTrack!=failedMusicTrack && GetTickCount64()-musicRequestedAt>=120){
+                pendingMusicTrack=musicTrack;
+                const auto path=std::filesystem::path(musicFolder+L"track-"+std::to_wstring(musicTrack)+L".wav");
+                try{pendingMusic=std::async(std::launch::async,[path]{MusicDecode result;result.okay=readPcm(path,64*1024*1024,result.clip,&result.error);return result;});}
+                catch(...){failedMusicTrack=musicTrack;}
+            }
         }
 
-        void start()
+        void start(bool restart=false)
         {
             if (!enabled) {
                 return;
             }
             endFailure();
+            if(restart)musicStarted=false;
+            waitForChosenTrack=!shopMusic && loadedMusicTrack!=musicTrack;
+            if(waitForChosenTrack && bed){bed->Stop();bedPlaying=false;}
             running = true;
             focused = true;
             playBed();
@@ -574,6 +605,7 @@ namespace gt4
 
         void update()
         {
+            pumpMusic();
             const uint64_t tick = GetTickCount64();
             const float dt = previous ? std::min(float(tick - previous) / 1000.f, .1f) : 0;
             previous = tick;
@@ -666,6 +698,10 @@ namespace gt4
             }
         }
 
+#ifdef AUDIO_REVIEW
+        int reviewLoadedTrack()const{return loadedMusicTrack;}
+        DWORD reviewMusicPosition()const{DWORD play=0,write=0;if(bed)bed->GetCurrentPosition(&play,&write);return play;}
+#endif
         bool musicReady() const
         {
             return activeBed() != nullptr;
@@ -807,6 +843,7 @@ namespace gt4
 
         void close()
         {
+            if(pendingMusic.valid()){pendingMusic.wait();try{(void)pendingMusic.get();}catch(...){}}
             stop();
             if (failure) {
                 failure->Release();

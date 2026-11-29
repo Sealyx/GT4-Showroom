@@ -13,24 +13,29 @@ namespace gt4
         struct Row
         {
             uint32_t key = 0;
-            std::string name;
+            std::string name,texture,handling,gxt,animation;
         };
 
         std::map<int, Row> rows;
+        std::map<int,std::string> animations;
 
     public:
         void clear()
         {
-            rows.clear();
+            rows.clear();animations.clear();
         }
 
         void parse(std::istream& in, bool sectionsOnly = false)
         {
             std::string line;
-            bool cars = false, mergedHandling = false;
+            bool cars = false, mergedHandling = false,bareIDE=false;
             while (std::getline(in, line)) {
                 line = trimName(line.substr(0, line.find_first_of("#;")));
                 const auto folded = lowerName(line);
+                if(sectionsOnly && (folded=="vehicles.ide"||folded=="vehicle.ide")){bareIDE=true;continue;}
+                if(sectionsOnly && (folded=="handling.cfg"||folded=="carcols.dat"||folded=="carmods.dat"))bareIDE=false;
+                if(bareIDE){std::string data=line;std::replace(data.begin(),data.end(),',',' ');std::istringstream prefix(data);std::string number,name,texture,type,handling,gxt,animation;int id=0;if(prefix>>number>>name>>texture>>type>>handling>>gxt>>animation)if(decimalModelId(number,id)&&(lowerName(type)=="car"||lowerName(type)=="mtruck"||lowerName(type)=="bike"||lowerName(type)=="bmx"))animations[id]=lowerName(animation);}
+
                 if (!folded.empty() && folded.front() == '[' && folded.back() == ']') {
                     cars = folded == "[vehicles.ide]" || folded == "[vehicle.ide]";
                     mergedHandling = sectionsOnly && folded == "[handling.cfg]";
@@ -80,7 +85,9 @@ namespace gt4
                     })) {
                     continue;
                 }
-                rows[id] = {modelNameKey(name), name};
+                std::istringstream registration(line);std::string numberAgain,nameAgain,texture,type,handling,gxt,animation;
+                registration>>numberAgain>>nameAgain>>texture>>type>>handling>>gxt>>animation;
+                rows[id] = {modelNameKey(name), name,texture,handling,gxt,animation};animations[id]=lowerName(animation);
             }
         }
 
@@ -98,6 +105,10 @@ namespace gt4
             return it != rows.end() && it->second.key == key ? it->second.name : std::string{};
         }
 
+        std::string textureFor(int id)const{auto it=rows.find(id);return it==rows.end()?std::string{}:it->second.texture;}
+        std::string handlingFor(int id)const{auto it=rows.find(id);return it==rows.end()?std::string{}:it->second.handling;}
+        std::string gxtFor(int id)const{auto it=rows.find(id);return it==rows.end()?std::string{}:it->second.gxt;}
+        bool vanFor(int id)const{auto it=animations.find(id);return it!=animations.end()&&it->second=="van";}
         size_t size() const
         {
             return rows.size();

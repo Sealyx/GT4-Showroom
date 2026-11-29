@@ -14,3 +14,8 @@ void openCountryPicker() {
     state.countryPicker.clock=state.clock;state.countryPicker.openedAt=state.clock;state.countryPicker.changedAt=state.clock;
     countrySearchInput.quarantine();state.cue=Cue::Open;blockActions();
 }
+
+void confirmPickerCountry(int country){
+    auto& p=state.countryPicker;p.beginConfirmation(country,state.clock);
+    state.ui.keyboard.open=false;state.ui.dock=false;state.cue=Cue::Open;blockActions();
+}

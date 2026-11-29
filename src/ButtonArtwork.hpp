@@ -24,11 +24,11 @@ public:
     const VehicleLogos::Image& get(IDirect3DDevice9* device,const char* name) {
         auto& slot=cache[name];if(slot.checked)return slot.image;slot.checked=true;
         const auto found=std::find(buttonArtworkNames.begin(),buttonArtworkNames.end(),std::string(name));
-        if(found==buttonArtworkNames.end())return slot.image;
+        if(found==buttonArtworkNames.end() && std::string(name)!="prologue-handling")return slot.image;
         unsigned w=0,h=0;std::vector<uint32_t> pixels;
         if(!dictionary.pixels(path,name,w,h,pixels) || pixels.size()>4194304)return slot.image;
         const size_t index=size_t(found-buttonArtworkNames.begin());
-        if(w==buttonArtworkWidths[index] && h==buttonArtworkHeights[index] && checksum(pixels)==buttonArtworkChecksums[index]){slot.original=true;return slot.image;}
+        if(found!=buttonArtworkNames.end() && w==buttonArtworkWidths[index] && h==buttonArtworkHeights[index] && checksum(pixels)==buttonArtworkChecksums[index]){slot.original=true;return slot.image;}
         bool mips=SUCCEEDED(device->CreateTexture(w,h,0,D3DUSAGE_AUTOGENMIPMAP,D3DFMT_A8R8G8B8,D3DPOOL_MANAGED,&slot.image.texture,nullptr));
         if(!slot.image.texture && FAILED(device->CreateTexture(w,h,1,0,D3DFMT_A8R8G8B8,D3DPOOL_MANAGED,&slot.image.texture,nullptr)))return slot.image;
         D3DLOCKED_RECT lock{};if(FAILED(slot.image.texture->LockRect(0,&lock,nullptr,0))){slot.image.texture->Release();slot.image={};return slot.image;}

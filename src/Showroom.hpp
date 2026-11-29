@@ -99,7 +99,10 @@ namespace gt4
         uint32_t modelKey = 0;
         int price = -1;
         float framingWheelDiameter = 0;
-        float topSpeed = -1, handlingMass = 0;
+        bool vanBody=false;
+        std::string titleFontOverride;
+        float topSpeed = -1, handlingMass = 0, handlingAcceleration=0;
+        char handlingEngine='?';
         unsigned handlingGears = 0;
         char handlingDrive = '?';
         bool handlingValid = false, customInformation = false;
@@ -107,6 +110,7 @@ namespace gt4
                     information;
         std::vector<Paint> paints;
         bool favorite = false;
+        bool displayNameResolved=true;
     };
 
     inline bool twoWheelerPreview(const Entry& entry)
@@ -247,7 +251,7 @@ namespace gt4
             const int floor=renderFloorQuality(),vehicle=renderVehicleQuality();
             const bool shadows=renderShadows();
             const auto cinematic=ui.cinematic;
-            if(studioView.active)photo.begin(studioView,clock,resume);else photo.beginCinematic(clock,resume);
+            if(studioView.active)photo.begin(studioView,clock,false);else photo.beginCinematic(clock,resume);
             photo.originalStudioView=studioView;photo.originalCinematic=cinematic;photo.originalBegan=clock;
             photo.background=background;photo.style=style;
             syncPhotoVisualRows();
@@ -271,21 +275,21 @@ namespace gt4
         }
         void closePhoto() {
             photo.returnStudioView=studioView;
-            const double elapsed=std::max(0.,clock-(photo.originalBegan>=0?photo.originalBegan:photo.began));
+
             photo.end(studioView,clock);
             if(photo.studioViewContext) {
                 studioView=photo.originalStudioView;
-                studioView.motionBegan+=elapsed;studioView.backgroundBegan+=elapsed;studioView.began+=elapsed;
                 studioView.lastClock=studioView.lastActivity=clock;
-                studioView.heldMotion=studioView.elapsed(clock);
-                studioView.motionBegan=clock;
-                studioView.paused=false;
                 photo.entryYaw=studioView.yaw(clock);
             }
             ui.cinematic=photo.originalCinematic;
-            ui.cinematic.began+=elapsed;ui.cinematic.lightBegan+=elapsed;
+
             photo.returning=true;photo.returnBegan=clock;
         }
+        bool vehicleWarningOpen=false,vehicleWarningWelcome=false;
+        int vehicleWarningScroll=0;
+        std::vector<std::string> vehicleWarnings;
+        ReviewMotion vehicleWarningMotion;
         bool informationOpen = false;
         bool tutorialsEnabled = false;
         unsigned tutorialsSeen = 0;
@@ -383,10 +387,14 @@ namespace gt4
             const int index=selectionPanelIndex(page);
             return index<0?0:selectionPanels[size_t(index)].alpha(clock);
         }
+        float lowerSelectionOffset(float height) const {
+            return !ui.cinematic.active && !photo.active && !shop.open() && this->page!=Page::Prize ? -height*.055f*ease(lowerSelectionBlend):0.f;
+        }
         float selectionPanelOffset(Page page,float scale) const {
-            if(page==Page::Paint) return this->page==Page::Paint?-14.f*scale*(1-ease(float((clock-colorsReturned)/.20))):0;
+            const float lift=(page==Page::Paint||page==Page::Livery)?lowerSelectionOffset(scale*720.f):0.f;
+            if(page==Page::Paint)return lift+(this->page==Page::Paint?-14.f*scale*(1-ease(float((clock-colorsReturned)/.20))):0);
             const int index=selectionPanelIndex(page);
-            return index<0?0:selectionPanels[size_t(index)].offset(clock,scale);
+            return lift+(index<0?0:selectionPanels[size_t(index)].offset(clock,scale));
         }
 
         void setSelectionPage(Page next)
@@ -513,7 +521,7 @@ namespace gt4
 
         float scrollTarget() const
         {
-            const int visible=ui.showroomStyle==1?6:8;
+            const int visible=8;
             return float(std::clamp(int(selected)-visible/2,0,std::max(0,int(count)-visible)));
         }
 
@@ -604,6 +612,7 @@ namespace gt4
                 return false;
             }
             studioView.settings.inheritStudio = true;
+            if(activeStyle()==2){studioView.settings.scene=StudioViewScene::HotPursuit;studioView.settings.wallColor=ui.hotPursuitWall;studioView.settings.floorColor=ui.hotPursuitFloor;studioView.settings.palette=ui.hotPursuitLighting;}
             studioView.settings.showroomBackground = studioView.settings.showroomStyle = -1;
             studioView.settings.inheritedFloorQuality = -1;
             return true;
@@ -613,6 +622,7 @@ namespace gt4
         int activeBackground() const { return photo.active?photo.background:studioView.active&&studioView.settings.inheritStudio&&studioView.settings.showroomBackground>=0?studioView.settings.showroomBackground:inspectionBackground(); }
         void chooseStudioViewBackground(int value) {
             auto& v=studioView.settings;v.inheritedFloorQuality=-1;
+            if(value==3 && studioBackdropCode(v,activeStyle(),activeBackground())!=3){v.wallColor=ui.hotPursuitWall;v.floorColor=ui.hotPursuitFloor;v.palette=ui.hotPursuitLighting;}
             v.inheritStudio=value<0||value>=100;
             if(value>=100) {v.showroomStyle=value==200?1:0;v.showroomBackground=value==200?0:std::clamp(value-100,0,studioBackgroundCount-1);}
             else if(value<0) {v.showroomStyle=v.showroomBackground=-1;}
@@ -952,7 +962,9 @@ namespace gt4
         }
 
         bool showDealerPrices = false, dealerPurchaseEnabled = false;
-        float interfaceReveal = 1.f;
+        float interfaceReveal = 1.f,prologueFooterReveal=1.f,lowerSelectionBlend=0.f,hotPursuitMix=0.f;
+        bool prologueFooterHidden=true;
+        int footerStyle=-1;
         int dealerBalance = 0;
         bool allowRealBig = true;
         bool hasAvailableFavorites = false, galleryFavorites = true, galleryCustomization = true;
@@ -1155,10 +1167,10 @@ namespace gt4
             shopResetGroup = -1;
             beforeFavoritesModel = -1;
             ui.resetTransient();
-            interfaceReveal = 1.f;
+            interfaceReveal = 1.f;lowerSelectionBlend=0.f;footerStyle=-1;prologueFooterHidden=true;prologueFooterReveal=ui.showroomStyle==1?0.f:1.f;
             backgroundBlend.fill(0.f);
             backgroundBlend[size_t(ui.backgroundStyle())] = 1.f;
-            prologueMix = float(activeStyle() == 1);
+            prologueMix = float(activeStyle() == 1);hotPursuitMix=float(activeStyle()==2);
             studioView.reset(clock);
             studioViewSnapshot = postSelectionCinematic = false;
             spawnReview = SpawnReview::None;
@@ -1213,9 +1225,13 @@ namespace gt4
             const auto previousPurchaseStep=purchase.step;
             purchase.tick(clock);
             if(previousPurchaseStep==PurchaseStep::Processing && purchase.step==PurchaseStep::Complete) cue=Cue::Accept;
-            const bool hidden = photo.active ? photo.hidden : ui.footerHidden;
+            if(footerStyle!=ui.showroomStyle){footerStyle=ui.showroomStyle;prologueFooterHidden=ui.showroomStyle==1;ui.footerHidden=false;}
+            const bool prologueBrowse=ui.showroomStyle==1 && !ui.cinematic.active && !photo.active && !shop.open() && page!=Page::Prize;
+            const bool hidden = photo.active ? photo.hidden : (prologueBrowse?false:ui.footerHidden);
             const float step = float(seconds/.23);
             interfaceReveal = std::clamp(interfaceReveal + (hidden ? -step : step),0.f,1.f);
+            prologueFooterReveal=std::clamp(prologueFooterReveal+((prologueBrowse&&prologueFooterHidden)?-step:step),0.f,1.f);
+            lowerSelectionBlend=std::clamp(lowerSelectionBlend+((prologueBrowse&&!prologueFooterHidden)?step:-step),0.f,1.f);
             if (tutorialOpen() && tutorialMotion.finished(clock)) {
                 tutorial = Tutorial::None;
                 studioView.lastActivity = clock;
@@ -1261,6 +1277,8 @@ namespace gt4
             if (std::abs(prologueMix - float(activeStyle() == 1)) < .001f) {
                 prologueMix = float(activeStyle() == 1);
             }
+            hotPursuitMix += (float(activeStyle()==2)-hotPursuitMix)*float(1-std::exp(-seconds*22));
+            if(std::abs(hotPursuitMix-float(activeStyle()==2))<.001f)hotPursuitMix=float(activeStyle()==2);
             const int style = activeBackground();
             for (int i = 0; i < studioBackgroundCount; ++i) {
                 backgroundBlend[size_t(i)] += (float(i == style) - backgroundBlend[size_t(i)]) *
@@ -1594,15 +1612,15 @@ namespace gt4
               height(h),
               scale(h / 720.f),
               cell(1.30f * std::max(w / 18.5f, std::min(100 * scale, (w - 140 * scale) / 11.5f))),
-              left((w - (s.ui.showroomStyle==1?6.38f:8.38f) * cell) * .5f),
-              y(h * .725f + 30 * scale * s.paintMix),
+              left((w - 8.38f * cell) * .5f),
+              y(h * .725f + 30 * scale * s.paintMix+s.lowerSelectionOffset(h)),
               first(std::max(0, int(std::floor(s.scroll - left / cell)) - 2)),
               last(std::min(int(n), int(std::ceil(s.scroll + (w - left) / cell)) + 2)),
               model(s)
         {
             // Anchor the real list ends to the browsing area's edges instead of leaving vacant slots
             if(n) {
-                const float margin=(s.ui.showroomStyle==1?w*.065f:0.f)+12.f*scale;
+                const float margin=w*.065f+12.f*scale;
                 const auto begin=box(0),end=box(int(n)-1);
                 const float occupied=end.x+end.w-begin.x;
                 if(occupied>=w-2*margin) {
@@ -1656,7 +1674,7 @@ namespace gt4
             thumb.x = track.x + travel * (count > 1 ? float(s.selected) / float(count - 1) : 0);
             thumb.y = track.y;
             if(s.ui.showroomStyle==1) {
-                track={w*.085f,h*.8376667f,w*.83f,4*scale};
+                track={w*.085f,h*.8376667f+s.lowerSelectionOffset(h),w*.83f,4*scale};
                 thumb.w=0;thumb.x=track.x;thumb.y=track.y;travel=track.w;
             }
             hit = {track.x, track.y - 10 * scale, track.w, 24 * scale};

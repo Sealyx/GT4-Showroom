@@ -20,15 +20,15 @@ void finishSettings()
     }
     if (ui.menu.closeResult >= 0 && ui.menuStyleEdited && gallery != Gallery::Main) {
         if (!WritePrivateProfileStringW(galleries[int(gallery)].section,L"StyleOverride",
-                ui.showroomStyle ? L"Prologue" : nullptr,ini.c_str())) log("Could not save dealership style override");
+                ui.showroomStyle==2?L"Hot Pursuit":ui.showroomStyle==1?L"Prologue":nullptr,ini.c_str())) log("Could not save dealership style override");
         ui.showroomStyle = galleryStyle(ini.c_str(),gallery,0);
     }
-    const auto styleMusicPath=(std::filesystem::path(base)/L"GT4Showroom/settings.ini").wstring();
+    const auto styleMusicPath=(std::filesystem::path(base)/L"GT4Showroom/settings/settings.ini").wstring();
     const int prologueTrack=validatedMusicTrack(int(GetPrivateProfileIntW(L"Main",L"PrologueMusic",9,styleMusicPath.c_str())));
     if(ui.menu.closeResult<0) {
-        ui.menu.musicChoice=ui.menuPreferences.showroomStyle?prologueTrack:galleryOptions.music;
+        ui.menu.musicChoice=ui.menuPreferences.showroomStyle==1?prologueTrack:galleryOptions.music;
         audio.chooseMusic(ui.menu.musicChoice,gameWindow(),base+L"GT4Showroom/audio/");
-    } else if(ui.showroomStyle) {
+    } else if(ui.showroomStyle==1) {
         WritePrivateProfileStringW(L"Main",L"PrologueMusic",std::to_wstring(ui.menu.musicChoice).c_str(),styleMusicPath.c_str());
     } else if(ui.menu.musicChoice!=galleryOptions.music) {
         const auto musicPath=gallery==Gallery::Main?styleMusicPath:ini;
@@ -61,7 +61,7 @@ void finishSettings()
     }
     if (gallery != Gallery::Main && ui.menu.closeResult >= 0 && ui.presets != ui.menuPreferences.presets) {
         auto saved = mainPreferences;
-        const auto path = std::filesystem::path(base) / L"GT4Showroom/settings.ini";
+        const auto path = std::filesystem::path(base) / L"GT4Showroom/settings/settings.ini";
         loadStudioPreferences(path, saved);
         for (size_t i = 0; i < ui.presets.size(); ++i) {
             if (!(ui.presets[i] == ui.menuPreferences.presets[i])) saved.presets[i] = ui.presets[i];
@@ -191,8 +191,8 @@ void requestStudioAction(StudioAction action)
         } else {
             state.ui.menuStyleEdited=true;
             state.ui.showroomStyle=std::clamp(state.ui.menu.choice,0,studioStyleCount-1);
-            const auto path=(std::filesystem::path(base)/L"GT4Showroom/settings.ini").wstring();
-            state.ui.menu.musicChoice=state.ui.showroomStyle?validatedMusicTrack(int(GetPrivateProfileIntW(L"Main",L"PrologueMusic",9,path.c_str()))):galleryOptions.music;
+            const auto path=(std::filesystem::path(base)/L"GT4Showroom/settings/settings.ini").wstring();
+            state.ui.menu.musicChoice=state.ui.showroomStyle==1?validatedMusicTrack(int(GetPrivateProfileIntW(L"Main",L"PrologueMusic",9,path.c_str()))):galleryOptions.music;
             audio.chooseMusic(state.ui.menu.musicChoice,gameWindow(),base+L"GT4Showroom/audio/");
         }
         state.ui.syncMenuPresentation();
@@ -317,6 +317,7 @@ void requestStudioAction(StudioAction action)
         action == StudioAction::StudioViewShadows || action == StudioAction::StudioViewPause) {
         auto& studioView = state.studioView;
         const int value = state.ui.menu.choice;
+        const bool hotPursuit=studioBackdropCode(studioView.settings,state.activeStyle(),state.activeBackground())==3;
         if(action==StudioAction::StudioViewType) {
             const int code=studioBackdropCode(studioView.settings,state.activeStyle(),state.activeBackground());
             state.chooseStudioViewBackground(studioBackdropChoices(!animatedStudioBackdrop(code)).front());
@@ -349,12 +350,20 @@ void requestStudioAction(StudioAction action)
         } else if (studioView.paused != (value != 0)) {
             studioView.toggle(state.clock);
         }
+        if(hotPursuit && (action==StudioAction::StudioViewColor||action==StudioAction::StudioViewFloor||action==StudioAction::StudioViewPalette))studioView.settings.scene=StudioViewScene::HotPursuit;
         studioView.settings.validate();
+        if(!state.photo.active && studioBackdropCode(studioView.settings,state.activeStyle(),state.activeBackground())==3){state.ui.hotPursuitWall=studioView.settings.wallColor;state.ui.hotPursuitFloor=studioView.settings.floorColor;state.ui.hotPursuitLighting=studioView.settings.palette;}
+
         state.ui.menu.open = true;
         state.ui.menu.selectedAction();
         state.cue = Cue::Accept;
         blockActions();
         return;
+    }
+    if(action==StudioAction::CollectionLogo){
+        if(gallery!=Gallery::Main)return;
+        state.ui.collectionLogo=state.ui.menu.choice!=0;state.ui.menu.collectionLogo=state.ui.collectionLogo;
+        state.ui.menu.open=true;state.cue=Cue::Accept;blockActions();return;
     }
     if(action==StudioAction::DealershipLogo) {
         if(gallery==Gallery::Main)return;
@@ -510,6 +519,7 @@ void interaction(const PadActions& pad, float W, float H, double dt, uint64_t ti
                        state.ui.brandLogo,
                        state.ui.displayModelId,
                        state.ui.displayModelName);
+    state.ui.menu.collectionLogo=state.ui.collectionLogo;
     state.ui.menu.countryMask = state.ui.countryMask;
     state.ui.menu.classMask = state.ui.classMask;
     state.ui.menu.antialiasing = state.ui.antialiasing;
@@ -547,7 +557,7 @@ void interaction(const PadActions& pad, float W, float H, double dt, uint64_t ti
     const bool search = searchKey.poll(key(VK_OEM_3) || pad.search, tick);
     const bool leftPress = left.poll(key(VK_LEFT) || pad.left, tick, true),
                rightPress = right.poll(key(VK_RIGHT) || pad.right, tick, true);
-    const bool modal = state.countryPicker.open || state.ui.menu.open || state.shop.open() || state.photo.active || state.searching ||
+    const bool modal = state.vehicleWarningOpen || state.countryPicker.open || state.ui.menu.open || state.shop.open() || state.photo.active || state.searching ||
                        state.spawnReview != SpawnReview::None || state.plateOpen || state.informationOpen || state.tutorialOpen() ||
                        state.page == Page::Extras || state.selectionAdvancePending;
     const bool upPress = up.poll(key(VK_UP) || pad.up, tick, modal),
@@ -582,15 +592,45 @@ void interaction(const PadActions& pad, float W, float H, double dt, uint64_t ti
                              downPress || search || favoritesPress || add || previousHotspot || nextHotspot ||
                              pauseView || togglePanels || wheel || pad.orbitX || pad.orbitY || pad.zoom;
     const bool information = informationKey.poll(key('I') || (pad.add && pad.favorites), tick);
+    if(state.vehicleWarningOpen){
+        if(state.vehicleWarningMotion.finished(state.clock)){
+            state.vehicleWarningOpen=false;state.informationOpen=state.vehicleWarningWelcome;
+            state.informationMotion={state.clock};blockActions();return;
+        }
+        if(state.vehicleWarningMotion.leaving>=0)return;
+        const float scale=std::min(H/720.f,W/960.f);
+        const UIRect button{W*.5f-110*scale,H*.5f+186*scale+state.vehicleWarningMotion.offset(state.clock,H),220*scale,26*scale};
+        if(wheel||upPress||downPress){state.vehicleWarningScroll=std::clamp(state.vehicleWarningScroll+(wheel?(game::at<uint8_t>(rawMouse+3)?-1:1):int(downPress)-int(upPress)),0,renderer.vehicleWarningMaxScroll);state.ui.dock=false;}
+        if(accept||goBack||context||(click&&button.contains(state.pointerX*W,state.pointerY*H))){state.vehicleWarningMotion.dismiss(state.clock);state.cue=Cue::Back;blockActions();}
+        return;
+    }
     if(state.countryPicker.open) {
         auto& picker=state.countryPicker;auto& keyboard=state.ui.keyboard;
         picker.clock=state.clock;
+        if(picker.confirm>=0){
+            const int confirmedCountry=picker.finishConfirmation(state.clock);
+            if(confirmedCountry!=-2){
+                if(confirmedCountry>=0)assignPickerCountry(confirmedCountry);
+                blockActions();return;
+            }
+            if(picker.confirmMotion.leaving>=0)return;
+            const float scale=H/720.f;const float bw=640*scale,bh=182*scale;
+            const float bx=(W-bw)*.5f,by=(H-bh)*.5f+picker.confirmMotion.offset(state.clock,H);
+            if(leftPress||rightPress){picker.confirmChoice=1-picker.confirmChoice;state.cue=Cue::Move;}
+            bool clicked=false;
+            for(int i=0;i<2;++i){
+                const UIRect button{bx+bw*.5f+(i?12:-192)*scale,by+bh-48*scale,180*scale,30*scale};
+                if((moved||click)&&button.contains(state.pointerX*W,state.pointerY*H)){picker.confirmChoice=i;clicked=click;}
+            }
+            if(accept||clicked||goBack||context){picker.dismissConfirmation(!(goBack||context)&&picker.confirmChoice==0,state.clock);state.cue=picker.confirmYes?Cue::Accept:Cue::Back;blockActions();}
+            return;
+        }
         const int selectionBefore=picker.selected;
         const float px=state.pointerX*W,py=state.pointerY*H,scale=H/720.f;const auto box=picker.panel(W,H);picker.clamp();
         const auto closePicker=[&]{picker.open=false;keyboard.open=false;state.cue=Cue::Back;blockActions();};
         if(context||(goBack&&pad.back)){closePicker();return;}
         // Enter/Space on the highlighted Cancel must close the picker even while the
-        // search field is active, where Enter would otherwise only end editing.
+        // search field is active, where Enter would otherwise only end editing
         if(picker.cancelHot&&accept){closePicker();return;}
         if(keyboard.open) {
             keyboard.changeCharacters(pad.previousHotspot,pad.nextHotspot,tick);
@@ -624,18 +664,19 @@ void interaction(const PadActions& pad, float W, float H, double dt, uint64_t ti
             else if(UIRect{box.x+box.w*.5f-70*scale,box.y+box.h-34*scale,140*scale,22*scale}.contains(px,py)){closePicker();return;}
             else if(UIRect{box.x,box.y+22*scale,box.w,34*scale}.contains(px,py)){picker.editing=true;countrySearchInput.quarantine();}
             else if(picker.scrollTrack(W,H).contains(px,py)){picker.scrolling=true;picker.editing=false;}
-            else {auto list=picker.matches();for(int i=picker.firstRow*4;i<int(list.size())&&i<(picker.firstRow+4)*4;++i)if(picker.cell(W,H,i).contains(px,py)){picker.selected=i;picker.editing=false;assignPickerCountry(list[size_t(i)]);return;}}
+            else {auto list=picker.matches();for(int i=picker.firstRow*4;i<int(list.size())&&i<(picker.firstRow+4)*4;++i)if(picker.cell(W,H,i).contains(px,py)){picker.selected=i;picker.editing=false;confirmPickerCountry(list[size_t(i)]);return;}}
         }
         if(picker.dragging&&lDown){picker.x=(px-picker.dragX)/W;picker.y=(py-picker.dragY)/H;}
         if(picker.scrolling&&lDown){auto track=picker.scrollTrack(W,H);picker.firstRow=std::clamp(int(std::lround((py-track.y)/track.h*picker.maxRow(picker.matches().size()))),0,picker.maxRow(picker.matches().size()));}
         if(accept&&!picker.editing&&!picker.dragging&&!picker.scrolling&&input!=SearchAction::Submit){
             if(picker.cancelHot){closePicker();return;}
-            auto list=picker.matches();if(!list.empty())assignPickerCountry(list[size_t(picker.selected)]);
+            auto list=picker.matches();if(!list.empty())confirmPickerCountry(list[size_t(picker.selected)]);
         }
         picker.clamp();
         if(picker.selected!=selectionBefore){picker.previous=selectionBefore;picker.changedAt=state.clock;}
-        if(upPress||downPress||leftPress||rightPress||wheel)state.ui.dock=true;
-        dockPointer(state, entries, W, H, dt);
+        if(upPress||downPress||leftPress||rightPress)state.ui.dock=true;
+        if(wheel)state.ui.dock=false;
+        if(!wheel)dockPointer(state, entries, W, H, dt);
         return;
     }
     if (state.purchase.active()) {
@@ -1088,8 +1129,8 @@ void interaction(const PadActions& pad, float W, float H, double dt, uint64_t ti
         if (!state.ui.cinematic.active && pad.togglePanels) {
             state.ui.controllerUsed = true;
         }
-        state.ui.footerHidden = !state.ui.footerHidden;
-        state.cue = state.ui.footerHidden ? Cue::Back : Cue::Open;
+        if(state.ui.showroomStyle==1 && !state.ui.cinematic.active){state.prologueFooterHidden=!state.prologueFooterHidden;state.cue=state.prologueFooterHidden?Cue::Back:Cue::Open;}
+        else{state.ui.footerHidden=!state.ui.footerHidden;state.cue=state.ui.footerHidden?Cue::Back:Cue::Open;}
         blockActions();
         return;
     }
@@ -1373,9 +1414,9 @@ void interaction(const PadActions& pad, float W, float H, double dt, uint64_t ti
         const float scale = H / 720.f;
         const float x = state.pointerX * W, y = state.pointerY * H;
         const auto& entry = entries[state.selected];
-        if(click&&!state.ui.footerHidden&&entry.country==Country::Unknown&&UIRect{46*scale,(33+renderer.lastIdentityHeaderOffset/scale)*scale,34*scale,28*scale}.contains(x,y)){openCountryPicker();return;}
+        if(state.ui.showroomStyle!=1&&click&&!state.ui.footerHidden&&entry.country==Country::Unknown&&UIRect{46*scale,(33+renderer.lastIdentityHeaderOffset/scale)*scale,34*scale,28*scale}.contains(x,y)){openCountryPicker();return;}
         if(pad.add&&accept&&entry.country==Country::Unknown){openCountryPicker();return;}
-        if (click && !state.ui.footerHidden && entry.country != Country::Unknown &&
+        if (state.ui.showroomStyle!=1 && click && !state.ui.footerHidden && entry.country != Country::Unknown &&
             UIRect{46 * scale, (33+renderer.lastIdentityHeaderOffset/scale) * scale, 34 * scale, 28 * scale}.contains(x, y)) {
             auto& ui = state.ui;
             ui.beginCountryShortcut(entry.country, entry.id);

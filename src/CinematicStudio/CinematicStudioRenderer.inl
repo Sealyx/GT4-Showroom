@@ -143,6 +143,14 @@ bool studioViewStudio(IDirect3DDevice9* d,
 {
     screen(d);
     studioViewSurfaceVertices.clear();
+    if(studioView.settings.scene==StudioViewScene::HotPursuit) {
+        if(glaze)return true;
+        const auto& v=studioView.settings;
+        const uint32_t wall=v.wallColor>=0?studioViewSurfaceColor(v.wallColor):0x234EA8;
+        const uint32_t floor=v.floorColor>=0?studioViewSurfaceColor(v.floorColor):0xA5BBDD;
+        float x=camera.w*.5f,y=camera.h*.7f,z=0,rhw=0;camera.project({0,0,0},x,y,z,rhw);
+        return prologueSky.drawVapor(d,camera.w,camera.h,float(studioView.backgroundElapsed(now)),wall,floor,x/camera.w,y/camera.h);
+    }
     constexpr size_t gridIndexCount = 64 * 36 * 6;
     if (studioViewSurfaceIndices.empty()) {
         studioViewSurfaceVertices.reserve(studioViewSurfaceGrid.size() + 624);
@@ -434,7 +442,7 @@ void updateStudioEnvironment(IDirect3DDevice9* d, const CinematicStudio& studioV
         return;
     }
     const auto scene = studioView.settings.scene;
-    const bool animated = scene == StudioViewScene::Ribbons || studioViewWaveScene(scene);
+    const bool animated = scene == StudioViewScene::Ribbons || scene == StudioViewScene::HotPursuit || studioViewWaveScene(scene);
     const double time = animated ? studioView.backgroundElapsed(clock) : 0.;
     const uint64_t revision = studioViewStudioStyle(studioView.settings);
     constexpr double captureInterval = 1. / 8.;

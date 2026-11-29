@@ -177,6 +177,9 @@ namespace gt4
                     && (caps.VolumeTextureFilterCaps & D3DPTFILTERCAPS_MINFLINEAR)) {
                     static constexpr char source[] = R"hlsl(
 float4 options : register(c0);
+float4 vaporWall : register(c1);
+float4 vaporFloor : register(c2);
+float4 vaporPool : register(c3);
 sampler3D densityMap : register(s5);
 sampler2D litClouds : register(s6);
 float densityAt(float3 samplePosition)
@@ -184,7 +187,7 @@ float densityAt(float3 samplePosition)
     return dot(tex3Dlod(densityMap, float4(samplePosition, 0)).rg, float2(65280, 255) / 65535.0);
 }
 
-// Integrate illuminated density front to back so clear gaps transmit the sky.
+// Integrate illuminated density front to back so clear gaps transmit the sky
 float4 cloudPass(float2 uv : TEXCOORD0) : COLOR0
 {
     float3 rgb = 0;
@@ -208,7 +211,7 @@ float4 cloudPass(float2 uv : TEXCOORD0) : COLOR0
         rgb += shade * mass * transmittance;
         transmittance *= (1 - mass);
     }
-    // Stretch the distant layer along the horizon and composite it behind the nearer clouds.
+    // Stretch the distant layer along the horizon and composite it behind the nearer clouds
     const float3 distant = float3(.18 + farDrift + uv.x * .58, uv.y * 1.94 + .12, .65 - options.z);
     const float4 bands = float4(densityAt(distant), densityAt(distant + float3(.084, .016, .094)),
         densityAt(distant + float3(-.041, .053, -.016)),
@@ -229,12 +232,42 @@ float bright(float2 uv)
 
 float4 studioPass(float2 uv : TEXCOORD0, float2 pixel : VPOS) : COLOR0
 {
+    if(options.x < -1) {
+        float t=options.y*.065;
+        float horizon=vaporPool.y-.072;
+        float center=horizon-.11;
+        float2 q=float2(uv.x*1.0,(uv.y-center)*1.2);
+        float mass=0,transmit=1;
+        [loop] for(int i=0;i<8;++i) {
+            float depth=(i+.5)/8.;
+            float3 pos=float3(q+float2(depth*.027,depth*.019),t+depth*.095);
+            float wx=densityAt(pos*.53+float3(.27,.39,.11));
+            float wy=densityAt(pos*.53+float3(.61,.13,.47));
+            float curl=(wx-wy)*1.6;
+            pos.xy+=float2(wx-.5,wy-.5)*.14+float2(sin(curl+t),cos(curl-t))*.012;
+            float coarse=densityAt(pos);
+            float detail=densityAt(pos*2.03+float3(.13,.27,-t*.3));
+            float density=smoothstep(.23,.65,coarse*.76+detail*.24);
+            float above=densityAt(pos+float3(-.018,-.028,.012));
+            float illumination=saturate(.62+(coarse-above)*2.4);
+            float layer=density*.38;
+            mass+=layer*transmit*(.57+.7*illumination);transmit*=1-layer;
+        }
+        float envelope=exp(-pow((uv.y-center)/.15,2));
+        float separation=1-smoothstep(horizon-.065,horizon+.005,uv.y);
+        float sides=smoothstep(.015,.17,uv.x)*(1-smoothstep(.83,.985,uv.x));
+        float smoke=mass*envelope*separation*sides;
+        float2 pool=(uv-vaporPool.xy)/vaporPool.zw;
+        float light=exp(-dot(pool,pool)*1.75);
+        float3 rgb=vaporWall.rgb*smoke*.88+vaporFloor.rgb*light*.57;
+        return float4(rgb,options.z);
+    }
     float2 view = (uv - float2(.52, .11)) * float2(1.72, 2.3);
     float sun = exp(-dot(view, view));
     float3 blueSky = lerp(float3(.34, .47, .64), float3(.59, .72, .86), sun);
     float2 skyUV = float2(uv.x, uv.y / .69);
     float4 clouds = tex2D(litClouds, skyUV);
-    // Filter the bright cloud radiance separately from the cloud silhouette.
+    // Filter the bright cloud radiance separately from the cloud silhouette
     float bloom = bright(skyUV + float2(-.026, 0)) + bright(skyUV + float2(.026, 0)) +
         bright(skyUV + float2(0, -.052)) + bright(skyUV + float2(0, .052)) +
         (bright(skyUV + float2(-.021, -.041)) + bright(skyUV + float2(.021, .041)) +
@@ -272,6 +305,19 @@ float4 studioPass(float2 uv : TEXCOORD0, float2 pixel : VPOS) : COLOR0
                 }
             }
             return cloudSurface && renderLayer(device, phase, drift, evolution);
+        }
+
+        bool drawVapor(IDirect3DDevice9* device,float width,float height,float time,uint32_t wall,uint32_t floor,float poolX,float poolY,float opacity=1.f)
+        {
+            if(!available(device,0,0,time*.001f))return false;
+            const float options[]{-2,time,opacity,0};
+            const auto tint=[](uint32_t c){return std::array<float,4>{float((c>>16)&255)/255,float((c>>8)&255)/255,float(c&255)/255,1};};
+            const auto a=tint(wall),b=tint(floor);
+            const float pool[]{poolX,poolY,.45f,.085f};device->SetPixelShaderConstantF(3,pool,1);
+            device->SetTexture(5,volume);sampleLinear(device,5,D3DTADDRESS_WRAP);
+            device->SetPixelShaderConstantF(0,options,1);device->SetPixelShaderConstantF(1,a.data(),1);device->SetPixelShaderConstantF(2,b.data(),1);
+            const bool ok=SUCCEEDED(device->SetPixelShader(studio))&&quad(device,width,height,opacity);
+            device->SetTexture(5,nullptr);device->SetPixelShader(nullptr);return ok;
         }
 
         bool draw(IDirect3DDevice9* device, float width, float height, float floorShift, float opacity)

@@ -1,6 +1,9 @@
+#include "ModelFonts.hpp"
 #include "Game.hpp"
 #include "Dealership.hpp"
 #include "Variants.hpp"
+#include "PurchasePrices.hpp"
+#include "SettingsFiles.hpp"
 #include "VehiclePayment.hpp"
 #include "DiagnosticLog.hpp"
 #include "Audio.hpp"
@@ -25,6 +28,8 @@
 #include "CountryRegistryIni.hpp"
 #include "Controller.hpp"
 #include "PaintSources.hpp"
+#include "VehicleFiles.hpp"
+#include "VehicleDataCheck.hpp"
 #include "SecretFeatures.hpp"
 #include "MinHook.h"
 #include <cstdio>
@@ -42,6 +47,10 @@ namespace gt4
     bool readDealershipLogoSetting();
     void saveDealershipLogoSetting(bool enabled);
     Model state;
+    std::future<VehicleFiles> vehicleFilesPending;
+    std::unique_ptr<VehicleFiles> vehicleFiles;
+    std::set<int> unsafeVehicles;
+
     int extrasModel = -1, dirtyExtraModel = -1, extrasFramingModel = -1;
     std::shared_ptr<const Mesh> extrasFraming;
     std::map<int, std::array<int, 3>> selectedExtras;
@@ -124,6 +133,7 @@ namespace gt4
     bool dealerShopVisited = false;
     bool allowedHere(const Entry& entry)
     {
+        if(unsafeVehicles.count(entry.id))return false;
         if(excluded.count(entry.id))return false;
         if(galleryAccepts(gallery,galleryOptions,entry))return true;
         for(const auto& root:catalog)if(!excluded.count(root.id) && galleryAccepts(gallery,galleryOptions,root))if(const auto* rule=variantConfig.find(root))for(const auto& choice:rule->choices)if(variantMatches(choice,entry))return true;
@@ -200,7 +210,7 @@ namespace gt4
 
     void saveCurrentFavorites()
     {
-        const std::filesystem::path file = std::filesystem::path(base) / L"GT4Showroom/favorites.ini";
+        const std::filesystem::path file = std::filesystem::path(base) / L"GT4Showroom/settings/favorites.ini";
         auto browsing=entries;
         if(state.variantSession && state.selected<browsing.size())browsing[state.selected]=state.variantBase;
         if (!saveFavorites(file, browsing)) { log("Favorites could not be saved"); }
@@ -270,7 +280,7 @@ namespace gt4
             }
         }
         const size_t invalid = config.invalid;
-        const auto favoritesFile = base + L"GT4Showroom\\favorites.ini";
+        const auto favoritesFile = base + L"GT4Showroom\\settings\\favorites.ini";
         for (auto& e : catalog) {
             e.favorite =
                 GetPrivateProfileIntW(L"Favorites", std::to_wstring(e.id).c_str(), 0, favoritesFile.c_str()) != 0;
@@ -285,10 +295,12 @@ namespace gt4
 
     void reloadSettings()
     {
+        readModelFonts(std::filesystem::path(base)/L"GT4Showroom/settings/fonts.ini");
+        refreshMusicTracks();
         loadCountryRegistry(std::filesystem::path(base)/L"GT4Showroom/languages");
         updateCountryIni(ini);
         auto savedPreferences = state.ui.preferences();
-        if (loadStudioPreferences(std::filesystem::path(base) / L"GT4Showroom/settings.ini", savedPreferences)) {
+        if (loadStudioPreferences(std::filesystem::path(base) / L"GT4Showroom/settings/settings.ini", savedPreferences)) {
             state.ui.applyPreferences(savedPreferences);
             mainStyleChoice=savedPreferences.showroomStyle;
         }
@@ -300,7 +312,7 @@ namespace gt4
         state.ui.dealershipLogo=readDealershipLogoSetting();
         state.ui.dealerBackground = gallery == Gallery::Main ? -1 : galleryBackground(ini.c_str(), gallery);
         state.ui.showroomStyle = galleryStyle(ini.c_str(), gallery, mainStyleChoice);
-        state.ui.menu.musicChoice = state.ui.showroomStyle ? validatedMusicTrack(int(GetPrivateProfileIntW(L"Main",L"PrologueMusic",9,(std::filesystem::path(base)/L"GT4Showroom/settings.ini").c_str()))) : galleryOptions.music;
+        state.ui.menu.musicChoice = state.ui.showroomStyle == 1 ? validatedMusicTrack(int(GetPrivateProfileIntW(L"Main",L"PrologueMusic",9,(std::filesystem::path(base)/L"GT4Showroom/settings/settings.ini").c_str()))) : galleryOptions.music;
         state.ui.mainDefaultBackground = galleryBackground(ini.c_str(), Gallery::Main);
         studioConfig = readStudioConfig(ini);
         studioConfig.sort = menuSort(state.ui.sortMode);
@@ -328,9 +340,15 @@ namespace gt4
         log(paintReport);
         for (auto& e : catalog) {
             e.country = countryConfig.resolve(e);
+            e.titleFontOverride=modelFont(e.id,e.modelName,e.modelKey);e.vanBody=registeredNames.vanFor(e.id);
+            if(void* mi=gta::modelInfo(e.id);game::vehicleInfo(mi))
+                e.price=purchasePrices.resolve(e,handling(game::field<uint16_t>(mi,0x4A)).price);
         }
         for (auto& e : entries) {
             e.country = countryConfig.resolve(e);
+            e.titleFontOverride=modelFont(e.id,e.modelName,e.modelKey);e.vanBody=registeredNames.vanFor(e.id);
+            if(void* mi=gta::modelInfo(e.id);game::vehicleInfo(mi))
+                e.price=purchasePrices.resolve(e,handling(game::field<uint16_t>(mi,0x4A)).price);
         }
         mouseSensitivity = 1.f;
         syncGameAudioLevels();
@@ -427,7 +445,7 @@ namespace gt4
         state.ui.menu.dealershipContext=gallery!=Gallery::Main;
         state.ui.dealershipLogo=readDealershipLogoSetting();
             state.ui.showroomStyle = galleryStyle(ini.c_str(), gallery, mainStyleChoice);
-        state.ui.menu.musicChoice = state.ui.showroomStyle ? validatedMusicTrack(int(GetPrivateProfileIntW(L"Main",L"PrologueMusic",9,(std::filesystem::path(base)/L"GT4Showroom/settings.ini").c_str()))) : galleryOptions.music;
+        state.ui.menu.musicChoice = state.ui.showroomStyle == 1 ? validatedMusicTrack(int(GetPrivateProfileIntW(L"Main",L"PrologueMusic",9,(std::filesystem::path(base)/L"GT4Showroom/settings/settings.ini").c_str()))) : galleryOptions.music;
         state.ui.mainDefaultBackground = galleryBackground(ini.c_str(), Gallery::Main);
             rebuildCatalogueView(mainVehicle);
             selectedExtras.clear();
@@ -442,8 +460,11 @@ namespace gt4
     void metadata(Entry& e)
     {
         e.country = countryConfig.resolve(e);
+            e.titleFontOverride=modelFont(e.id,e.modelName,e.modelKey);e.vanBody=registeredNames.vanFor(e.id);
+        e.titleFontOverride=modelFont(e.id,e.modelName,e.modelKey);e.vanBody=registeredNames.vanFor(e.id);
+        e.price = purchasePrices.resolve(e, e.price);
         const auto section = std::to_wstring(e.id);
-        const std::wstring file = base + L"GT4Showroom/vehicles.ini";
+        const std::wstring file = base + L"GT4Showroom/settings/vehicles.ini";
         auto get = [&](const wchar_t* key, std::string& value) {
             char out[256]{};
             const auto k = std::string(key, key + wcslen(key));
@@ -452,6 +473,7 @@ namespace gt4
                                      std::string(file.begin(), file.end()).c_str());
             if (*out) {
                 value = out;
+                if(k=="Name")e.displayNameResolved=true;
             }
         };
         get(L"Name", e.name);
@@ -470,6 +492,32 @@ namespace gt4
         }
     }
 
+    void auditVehicles(){
+        if(vehicleFilesPending.valid() && vehicleFilesPending.wait_for(std::chrono::seconds(0))==std::future_status::ready){try{vehicleFiles=std::make_unique<VehicleFiles>(vehicleFilesPending.get());}catch(...){}}
+        state.vehicleWarnings.clear();unsafeVehicles.clear();
+        std::array<bool,256> palette{};for(int i=0;i<256;++i){uint32_t rgb;palette[size_t(i)]=gta::vehicleColor(uint8_t(i),rgb);}
+        for(const auto& e:catalog){
+            void* mi=gta::modelInfo(e.id);if(!game::vehicleInfo(mi))continue;
+            VehicleDataFacts facts;facts.id=e.id;facts.model=e.modelName;facts.name=e.name;facts.texture=registeredNames.textureFor(e.id);facts.handling=registeredNames.handlingFor(e.id);
+            facts.handlingValid=handling(game::field<uint16_t>(mi,0x4A)).valid;
+            facts.paintRequired=facts.audioRequired=e.kind==0||e.kind==1||e.kind==9;
+            facts.vanilla=vanillaVehicle(e.id);facts.resident=gta::modelReady(e.id);facts.nameResolved=e.displayNameResolved;
+            facts.paintCount=std::min(8,int(game::field<uint8_t>(mi,0x2D0)));
+            if(palette[0] && palette[1])for(int i=0;i<facts.paintCount;++i)for(int slot=0;slot<1;++slot)facts.badPalette=facts.badPalette||!palette[game::field<uint8_t>(mi,0x2B0+slot*8+i)];
+            char key[9]{};std::memcpy(key,static_cast<uint8_t*>(mi)+0x32,8);const auto registeredKey=registeredNames.gxtFor(e.id);facts.nameKey=registeredKey.empty()?key:registeredKey; const char* display=!facts.nameKey.empty()?reinterpret_cast<const char*(__thiscall*)(void*,const char*)>(0x6A0050)(reinterpret_cast<void*>(0xC1B340),facts.nameKey.c_str()):nullptr; facts.nameResolved=display && *display && std::strcmp(display,"NULL")!=0 && std::strcmp(display,facts.nameKey.c_str())!=0;
+            const auto result=inspectVehicleData(facts,vehicleFiles.get());const auto& issues=result.issues;const bool unsafe=result.unsafe;
+            if(unsafe)unsafeVehicles.insert(e.id);
+            const auto identity=(e.modelName.empty()?e.name:e.modelName)+" ["+std::to_string(e.id)+"]";
+            for(const auto& issue:issues)state.vehicleWarnings.push_back(identity+": "+issue+(unsafe?" (preview excluded)":""));
+        }
+    }
+    void showVehicleWarnings(){
+        state.vehicleWarningOpen=false;state.vehicleWarningWelcome=false;
+        auditVehicles();rebuildCatalogueView();
+        if(state.vehicleWarnings.empty() || !GetPrivateProfileIntW(L"DataWarning",L"Enabled",1,ini.c_str()))return;
+        state.vehicleWarningOpen=true;state.vehicleWarningScroll=0;state.vehicleWarningMotion={state.clock};
+        state.vehicleWarningWelcome=state.informationOpen;state.informationOpen=false;state.pointerX=.5f;state.pointerY=.776389f;state.cue=Cue::Open;
+    }
     void discover()
     {
         const auto r = gta::registry();
@@ -505,7 +553,7 @@ namespace gt4
         }
         const size_t previousCatalog = catalog.size(), previousCount = entries.size();
         const int selectedId = entries.empty() ? -1 : entries[std::min(state.selected, entries.size() - 1)].id;
-        const uint32_t stop = std::min(r.count, scan + 384);
+        const uint32_t stop = std::min(r.count, scan + (openIntent.pending(GetTickCount64()) ? 4096u : 384u));
         for (; scan < stop; ++scan) {
             void* mi = gta::modelInfo(int(scan));
             if (!game::vehicleInfo(mi) || known.count(int(scan))) {
@@ -513,12 +561,13 @@ namespace gt4
             }
             Entry e = game::entry(int(scan), mi);
             metadata(e);
+            if(!e.handlingValid)unsafeVehicles.insert(e.id);
             if (e.kind < 0 || e.kind > 11) {
                 continue;
             }
             const auto key = std::to_wstring(e.id);
             e.favorite = GetPrivateProfileIntW(L"Favorites", key.c_str(), 0,
-                                               (base + L"GT4Showroom\\favorites.ini").c_str()) != 0;
+                                               (base + L"GT4Showroom\\settings\\favorites.ini").c_str()) != 0;
             known.insert(e.id);
             localization.protectedNames.insert(e.name);
             localization.protectedNames.insert(e.title);
@@ -592,7 +641,7 @@ namespace gt4
             return;
         }
         auto& e = entries[state.selected];
-        if(!state.variantSession)state.variantChoices=variantConfig.choicesFor(e,catalog,excluded);
+        if(!state.variantSession){auto unavailable=excluded;unavailable.insert(unsafeVehicles.begin(),unsafeVehicles.end());state.variantChoices=variantConfig.choicesFor(e,catalog,unavailable);}
         state.twoWheelerSelected = twoWheelerPreview(e);
         state.galleryCustomization = galleryCustomizes(gallery,e);
         state.extrasResolved = extrasModel == e.id && nativeExtras::metadataReady && !nativeExtras::selectionPending();
@@ -616,6 +665,7 @@ namespace gt4
         e.information = stats(h);
         e.price = h.price;
         e.handlingMass = h.mass;
+        e.handlingAcceleration=h.acceleration;e.handlingEngine=h.engine;
         e.handlingGears = h.gears;
         e.handlingDrive = h.drive;
         e.handlingValid = h.valid;
@@ -1089,7 +1139,7 @@ namespace gt4
         loadCountryRegistry(std::filesystem::path(base)/L"GT4Showroom/languages");
         updateCountryIni(ini);
         auto savedPreferences = state.ui.preferences();
-        if (loadStudioPreferences(std::filesystem::path(base) / L"GT4Showroom/settings.ini", savedPreferences)) {
+        if (loadStudioPreferences(std::filesystem::path(base) / L"GT4Showroom/settings/settings.ini", savedPreferences)) {
             state.ui.applyPreferences(savedPreferences);
             mainStyleChoice=savedPreferences.showroomStyle;
         }
@@ -1101,7 +1151,7 @@ namespace gt4
         state.ui.dealershipLogo=readDealershipLogoSetting();
         state.ui.dealerBackground = gallery == Gallery::Main ? -1 : galleryBackground(ini.c_str(), gallery);
         state.ui.showroomStyle = galleryStyle(ini.c_str(), gallery, mainStyleChoice);
-        state.ui.menu.musicChoice = state.ui.showroomStyle ? validatedMusicTrack(int(GetPrivateProfileIntW(L"Main",L"PrologueMusic",9,(std::filesystem::path(base)/L"GT4Showroom/settings.ini").c_str()))) : galleryOptions.music;
+        state.ui.menu.musicChoice = state.ui.showroomStyle == 1 ? validatedMusicTrack(int(GetPrivateProfileIntW(L"Main",L"PrologueMusic",9,(std::filesystem::path(base)/L"GT4Showroom/settings/settings.ini").c_str()))) : galleryOptions.music;
         state.ui.mainDefaultBackground = galleryBackground(ini.c_str(), Gallery::Main);
         studioConfig = readStudioConfig(ini);
         studioConfig.sort = menuSort(state.ui.sortMode);
@@ -1224,14 +1274,14 @@ namespace gt4
     bool readDealershipLogoSetting()
     {
         StudioPreferences saved;
-        const auto path=std::filesystem::path(base)/L"GT4Showroom/settings.ini";
+        const auto path=std::filesystem::path(base)/L"GT4Showroom/settings/settings.ini";
         return loadStudioPreferences(path,saved)&&saved.dealershipLogo;
     }
 
     void saveDealershipLogoSetting(bool enabled)
     {
         StudioPreferences saved;
-        const auto path=std::filesystem::path(base)/L"GT4Showroom/settings.ini";
+        const auto path=std::filesystem::path(base)/L"GT4Showroom/settings/settings.ini";
         if(!loadStudioPreferences(path,saved))saved=state.ui.preferences();
         saved.dealershipLogo=enabled;
         if(!saveStudioPreferences(path,saved))log("Dealership logo setting could not be saved; current session setting remains active");
@@ -1242,7 +1292,7 @@ namespace gt4
         if (gallery != Gallery::Main) return;
         auto preferences=state.ui.preferences();
         preferences.showroomStyle=mainStyleChoice;
-        if (!saveStudioPreferences(std::filesystem::path(base) / L"GT4Showroom/settings.ini", preferences)) {
+        if (!saveStudioPreferences(std::filesystem::path(base) / L"GT4Showroom/settings/settings.ini", preferences)) {
             log("Studio preferences could not be saved; current session settings remain active");
         }
         if (diagnostics.enabled.load(std::memory_order_relaxed)) {
@@ -1390,7 +1440,7 @@ namespace gt4
                 }
             }
         }
-        if (!state.open && !returnFade.active() && openIntent.pending(tick) && gate.ready() && !catalog.empty()) {
+        if (!state.open && !returnFade.active() && openIntent.pending(tick) && gate.ready() && catalogueWarm && !catalog.empty()) {
             reloadSettings();
             if (gallery != Gallery::Main) {
                 state.ui.countryMask = state.ui.classMask = 0;
@@ -1426,6 +1476,7 @@ namespace gt4
                     state.informationMotion = {state.clock};
                     state.informationChoice = 3;
                 }
+                showVehicleWarnings();
                 refreshSelected();
                 failed.clear();
                 pending.clear();
@@ -1435,10 +1486,10 @@ namespace gt4
                 pause.begin();
                 suspended = true;
                 blockActions();
-                state.ui.menu.musicChoice=state.ui.showroomStyle?validatedMusicTrack(int(GetPrivateProfileIntW(L"Main",L"PrologueMusic",9,(std::filesystem::path(base)/L"GT4Showroom/settings.ini").c_str()))):galleryOptions.music;
+                state.ui.menu.musicChoice=state.ui.showroomStyle==1?validatedMusicTrack(int(GetPrivateProfileIntW(L"Main",L"PrologueMusic",9,(std::filesystem::path(base)/L"GT4Showroom/settings/settings.ini").c_str()))):galleryOptions.music;
                 audio.chooseMusic(state.ui.menu.musicChoice, gameWindow(), base + L"GT4Showroom/audio/");
                 audio.setTransitionGain(gallery==Gallery::Main ? 1.f : 0.f);
-                audio.start();
+                audio.start(gallery!=Gallery::Main);
                 logAudioFaults();
                 if (diagnostics.enabled.load(std::memory_order_relaxed)) {
                     char levels[160];
@@ -1773,8 +1824,9 @@ namespace gt4
         }
         const bool keyboardEntry = gallery==Gallery::Main && state.open &&
                                    state.clock-state.opened<MenuFade::entryDuration;
-        float gain = state.open && !keyboardEntry ? state.entryAudioGain() : 1.f;
-        if (arrivalTime >= 0) gain *= ease(float(std::clamp((arrivalTime-galleryHalfFade)/galleryHalfFade,0.,1.)));
+        const bool dealershipEntry=gallery!=Gallery::Main && arrivalTime>=0;
+        float gain = state.open && !keyboardEntry && !dealershipEntry ? state.entryAudioGain() : 1.f;
+        if (arrivalTime >= 0) gain *= ease(float(std::clamp((arrivalTime-galleryHalfFade)/.5,0.,1.)));
         audio.setTransitionGain(gain);
         syncGameAudioLevels();
         audio.update();
@@ -1945,7 +1997,7 @@ namespace gt4
                 state.shop.page == ShopPage::Closed;
             const unsigned displayedTopics = state.tutorialOpen() ? tutorialTopics(state.tutorial)
                                                                  : welcomeTutorialBit;
-            if (state.tutorialsEnabled && tutorialVisible && !interfaceHidden && state.blackAlpha() < 1.f &&
+            if (!state.vehicleWarningOpen && state.tutorialsEnabled && tutorialVisible && !interfaceHidden && state.blackAlpha() < 1.f &&
                 (arrivalTime < 0 || arrivalTime > galleryHalfFade) && (displayedTopics & ~state.tutorialsSeen)) {
                 const unsigned shown = state.tutorialsSeen | displayedTopics;
                 if (saveTutorialProgress(ini.c_str(),state.tutorialsEnabled,shown)) {
@@ -2248,13 +2300,18 @@ namespace gt4
             return 0;
         }
         base = (directory / L"").wstring();
+        wchar_t gameFile[MAX_PATH]{};GetModuleFileNameW(nullptr,gameFile,MAX_PATH);
+        const auto auditRoot=std::filesystem::path(gameFile).parent_path();
+        try{vehicleFilesPending=std::async(std::launch::async,[auditRoot]{return VehicleFiles::scan(auditRoot);});}catch(...){}
+
+        if(!migrateSettingsFiles(directory / L"GT4Showroom"))return 0;
         logFile = assetPath(directory / L"GT4Showroom.log").wstring();
         ini = assetPath(directory / L"GT4Showroom.ini").wstring();
         loadCountryRegistry(directory/L"GT4Showroom/languages");
         updateCountryIni(ini);
         state.ui.audioLevels = readAudioLevels(std::filesystem::path(base) / L"GT4Showroom/audio.dat");
         auto preferences = state.ui.preferences();
-        migrateStudioPreferences(std::filesystem::path(base) / L"GT4Showroom/settings.ini",
+        migrateStudioPreferences(std::filesystem::path(base) / L"GT4Showroom/settings/settings.ini",
                                  std::filesystem::path(base) / L"GT4Showroom/settings.dat", preferences);
         state.ui.applyPreferences(preferences);
         localization.load(std::filesystem::path(base) / L"GT4Showroom/languages");
@@ -2276,7 +2333,7 @@ namespace gt4
         loadCountryRegistry(std::filesystem::path(base)/L"GT4Showroom/languages");
         updateCountryIni(ini);
         auto savedPreferences = state.ui.preferences();
-        if (loadStudioPreferences(std::filesystem::path(base) / L"GT4Showroom/settings.ini", savedPreferences)) {
+        if (loadStudioPreferences(std::filesystem::path(base) / L"GT4Showroom/settings/settings.ini", savedPreferences)) {
             state.ui.applyPreferences(savedPreferences);
             mainStyleChoice=savedPreferences.showroomStyle;
         }
@@ -2288,7 +2345,7 @@ namespace gt4
         state.ui.dealershipLogo=readDealershipLogoSetting();
         state.ui.dealerBackground = gallery == Gallery::Main ? -1 : galleryBackground(ini.c_str(), gallery);
         state.ui.showroomStyle = galleryStyle(ini.c_str(), gallery, mainStyleChoice);
-        state.ui.menu.musicChoice = state.ui.showroomStyle ? validatedMusicTrack(int(GetPrivateProfileIntW(L"Main",L"PrologueMusic",9,(std::filesystem::path(base)/L"GT4Showroom/settings.ini").c_str()))) : galleryOptions.music;
+        state.ui.menu.musicChoice = state.ui.showroomStyle == 1 ? validatedMusicTrack(int(GetPrivateProfileIntW(L"Main",L"PrologueMusic",9,(std::filesystem::path(base)/L"GT4Showroom/settings/settings.ini").c_str()))) : galleryOptions.music;
         state.ui.mainDefaultBackground = galleryBackground(ini.c_str(), Gallery::Main);
         studioConfig = readStudioConfig(ini);
         studioConfig.sort = menuSort(state.ui.sortMode);

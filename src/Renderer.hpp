@@ -9,6 +9,8 @@
 #include <fstream>
 #include <map>
 #include <tuple>
+#include <future>
+#include <atomic>
 #include <memory>
 #include <filesystem>
 #include <cstring>
@@ -526,10 +528,13 @@ namespace gt4
         int shopTaglineLanguage = -1;
         float lastShadowPhase = 0, lastShadowAngle = 0, lastShadowSize = 1;
         studioLighting::LightFrame studioLight{};
+        float pearlLavenderWeight=0;
         bool useStudioShadow = false, staticMainShadow = false;
         float darkGrayShadowWeight = 0.f;
         float studioSurfaceWeight = 0.f;
-        float prologueStyle = 0;
+        float prologueStyle = 0, hotPursuitStyle=0;
+        float animatedShadowStyle() const { return std::max(prologueStyle,hotPursuitStyle); }
+        uint32_t pursuitWall=0x234EA8,pursuitFloor=0xA5BBDD;
         StudioGradient studioGradient;
         StudioSurfaces studioSurfaces;
         PrologueSky prologueSky;
@@ -636,6 +641,8 @@ namespace gt4
         PrivateFont fontAsset, prizeNameAsset, shopHeadingAsset, scriptTitleAsset, bikeTitleAsset;
         IDirect3DTexture9* scriptTitleFont = nullptr;
         IDirect3DTexture9* bikeTitleFont = nullptr;
+        struct ModelFontAtlas {PrivateFont asset;IDirect3DTexture9* texture=nullptr;std::array<float,96> widths{};~ModelFontAtlas(){if(texture)texture->Release();}};
+        std::map<std::string,std::unique_ptr<ModelFontAtlas>> modelFontAtlases;
         std::array<float, 96> scriptTitleWidths{}, bikeTitleWidths{};
         float footerMainAscent = .8f, footerDescriptionAscent = .8f;
         PrivateFont infoAsset;
@@ -687,6 +694,7 @@ namespace gt4
         IDirect3DTexture9* uiBackdrop=nullptr;
         UINT uiBackdropW=0, uiBackdropH=0;
         float footerDrop=0;
+        bool prologueLabels=false;
         double studioClock = 0;
         PreviewOcclusion occlusion;
         UnicodeText unicodeText;
@@ -706,10 +714,31 @@ namespace gt4
 
         struct OcclusionVertex { Vertex vertex; float cavity = 0; };
 
+        struct CavityWork {
+            struct Data {
+                std::unique_ptr<CavityOcclusion> bake;
+                std::atomic<bool> cancel{false},done{false},failed{false};
+            };
+            std::shared_ptr<Data> data=std::make_shared<Data>();
+            std::future<void> worker;
+            ~CavityWork(){data->cancel.store(true);if(worker.valid())worker.wait();}
+            inline static std::atomic<int> active{0};
+            void start(){
+                if(worker.valid())return;
+                if(active.fetch_add(1)>=2){active.fetch_sub(1);return;}
+                const auto owned=data;
+                try{worker=std::async(std::launch::async,[owned]{
+                    try{owned->bake->finishParallel(owned->cancel);}
+                    catch(...){owned->failed.store(true);}
+                    active.fetch_sub(1);
+                    if(!owned->cancel.load())owned->done.store(true,std::memory_order_release);
+                });}catch(...){active.fetch_sub(1);data->failed.store(true);data->done.store(true,std::memory_order_release);}
+            }
+        };
         struct GpuMesh
         {
             bool cavityReady = false, cavityUnavailable = false;
-            std::unique_ptr<CavityOcclusion> cavityBake;
+            std::unique_ptr<CavityWork> cavityBake;
             std::array<float,9> bakePose{};
             uint64_t bakeFrame=0;
             double cavityBegan = -1;
@@ -821,33 +850,35 @@ namespace gt4
             if (gpu.observedPose != pose) {
                 gpu.observedPose = pose;
                 gpu.poseFrame = frameSerial;
-                return false;
+                if(vehicle || rideHeight!=0.f)return false;
             }
-            if (frameSerial - gpu.poseFrame < 2) { return false; }
+            if ((vehicle || rideHeight!=0.f) && frameSerial - gpu.poseFrame < 2) { return false; }
             try {
                 if (!gpu.cavityBake || gpu.bakePose != pose) {
-                    gpu.cavityBake = std::make_unique<CavityOcclusion>(mesh, [&](int component) {
+                    gpu.cavityBake = std::make_unique<CavityWork>();
+                    gpu.cavityBake->data->bake = std::make_unique<CavityOcclusion>(mesh, [&](int component) {
                         auto part = cinematicPartTransform(mesh.cinematic, vehicle, component);
                         if (component < int(CinematicComponent::FrontLeftWheel)) { part.position.z += rideHeight; }
                         return part;
                     });
+                    gpu.cavityBake->start();
                     gpu.bakePose = pose;
                 }
-                if (gpu.bakeFrame != frameSerial) {
-                    gpu.cavityBake->step(budget>0 ? budget : vehicle ? 1. : 3.);
-                    gpu.bakeFrame = frameSerial;
-                }
+                gpu.cavityBake->start();
+                gpu.bakeFrame=frameSerial;
+                (void)budget;
             } catch (const std::bad_alloc&) {
                 gpu.cavityUnavailable = true;
                 gpu.cavityBake.reset();
                 return false;
             }
-            if (!gpu.cavityBake->ready()) { return false; }
+            if (!gpu.cavityBake->data->done.load(std::memory_order_acquire)) { return false; }
+            if(gpu.cavityBake->data->failed.load()){gpu.cavityUnavailable=true;gpu.cavityBake.reset();return false;}
             void* data = nullptr;
             if (FAILED(gpu.vb->Lock(0, 0, &data, 0))) { return false; }
             auto* vertices = static_cast<OcclusionVertex*>(data);
-            for (size_t i = 0; i < gpu.cavityBake->values.size(); ++i) {
-                vertices[i].cavity = gpu.cavityBake->values[i];
+            for (size_t i = 0; i < gpu.cavityBake->data->bake->values.size(); ++i) {
+                vertices[i].cavity = gpu.cavityBake->data->bake->values[i];
             }
             const bool okay = SUCCEEDED(gpu.vb->Unlock());
             gpu.cavityReady = okay;
@@ -1526,6 +1557,7 @@ namespace gt4
 
         void reset()
         {
+            modelFontAtlases.clear();
             presentationWidth = presentationHeight = 0;
             bikeDisplay.reset();
             bikeDisplaySource = 0;
@@ -1846,8 +1878,15 @@ namespace gt4
                    float skew,
                    const TextStyle& style)
         {
+            if(prologueLabels){
+                const bool softSerif=style.texture==shopSerifFont;
+                const float strength=softSerif?.45f:1.f;
+                const float r=std::max(1.5f,h*.045f)*(softSerif?.6f:1.f);
+                for(int ring=0;ring<2;++ring)for(int i=0;i<8;++i){const float angle=i*.785398163f;const float radius=r*(ring?1.8f:1.f);text(d,s,x+std::cos(angle)*radius+r*.6f,y+std::sin(angle)*radius+r*.9f,h,color(0,alpha*strength*(ring?.22f:.48f)),center,skew,style);}
+                text(d,s,x+r*1.6f,y+r*1.8f,h,color(0,alpha*strength*.9f),center,skew,style);
+            }
             text(d, s, x + 1.5f, y + 2, h, color(0x000000, alpha * .9f), center, skew, style);
-            text(d, s, x, y, h, color(0xD6D9D9, alpha), center, skew, style);
+            text(d, s, x, y, h, color(prologueLabels?0xFFFFFF:0xD6D9D9, alpha), center, skew, style);
         }
 
         void label(IDirect3DDevice9* d,
@@ -2220,11 +2259,17 @@ namespace gt4
         void studio(IDirect3DDevice9* d, const Camera& cam, double seconds,
                     std::array<float, studioBackgroundCount> backdrop = {1}, bool wallTexture = true, float opacity = 1.f)
         {
+            pearlLavenderWeight=backdrop[PearlLavenderBackground]*(1.f-prologueStyle);
             studioLight = studioLighting::frame(seconds + 16.);
+            studioLight.shadowX+=(.10f-studioLight.shadowX)*pearlLavenderWeight;
+            studioLight.shadowY+=(.08f-studioLight.shadowY)*pearlLavenderWeight;
             useStudioShadow = true;
 
             float x = 0, floorY = 0, z = 0, rhw = 0;
             const bool floorVisible = cam.project({0, 0, 0}, x, floorY, z, rhw);
+            if(hotPursuitStyle>.999f) {
+                if(prologueSky.drawVapor(d,cam.w,cam.h,float(seconds),pursuitWall,pursuitFloor,x/cam.w,floorY/cam.h,opacity))return;
+            }
             const float floorShift = floorVisible ? std::clamp(floorY / cam.h - .56f, -.12f, .12f) : 0.f;
             const float nearDrift = float(std::fmod(seconds * .2057, 1.));
             const float farDrift = float(std::fmod(seconds * .1492, 1.));
@@ -2271,19 +2316,22 @@ namespace gt4
                     backdrop[size_t(index)] /= legacyWeight;
                 }
             }
+            const float pearlBasis[]{cam.forward.x,cam.forward.y,cam.forward.z,0,cam.right.x,cam.right.y,cam.right.z,0,cam.up.x,cam.up.y,cam.up.z,0};
             const auto finishBackdrop = [&] {
                 for (int index = DarkGrayBackground; index < studioBackgroundCount; ++index) {
                     const float alpha = surfaceAlpha[size_t(index)];
+
                     const float shift=index>=IndustrialGarageBackground && floorVisible?floorY/cam.h-.56f:floorShift;
                     const bool edited=alpha>0.f && wallTexture &&
                         backgroundArtwork.draw(d,cam.w,cam.h,index,.56f+shift,alpha,frameSerial);
                     if (alpha > 0.f && (edited || studioSurfaces.draw(d, cam.w, cam.h, index - StaticBackground,
-                                                           shift, seconds, alpha, wallTexture))) {
+                                                           shift, seconds, alpha, wallTexture, pearlBasis))) {
                         triangles += 2;
                         ++drawCalls;
                     }
                 }
                 if (cloudLayer) { drawPrologue(); }
+                if(hotPursuitStyle>0)prologueSky.drawVapor(d,cam.w,cam.h,float(seconds),pursuitWall,pursuitFloor,x/cam.w,floorY/cam.h,opacity*hotPursuitStyle);
             };
             if (baseOpacity <= .0001f) {
                 finishBackdrop();
@@ -2437,9 +2485,9 @@ namespace gt4
                 light = {0, 0, 1};
             } else if (shadow && staticMainShadow && !studioViewSubject) {
                 light = {0, 0, 1};
-            } else if (shadow && prologueStyle > 0.f && !studioViewSubject && !absolute) {
-                light.x *= 1.f - prologueStyle;
-                light.y *= 1.f - prologueStyle;
+            } else if (shadow && animatedShadowStyle() > 0.f && !studioViewSubject && !absolute) {
+                light.x *= 1.f - animatedShadowStyle();
+                light.y *= 1.f - animatedShadowStyle();
             }
             const float directional = shadow && !thumbnail && !studioViewSubject && !absolute ? darkGrayShadowWeight : 0.f;
             const V3 shadowDirection{-.66f, -.55f, 1.f};
@@ -2483,7 +2531,7 @@ namespace gt4
                 return combined;
             };
             if (occlusionGeometry) {
-                const float cavity = prepareCavity(d,m,*g,vehicle,rideHeight) ? ease(float((studioClock-g->cavityBegan)/.18)) : 0.f;
+                const float cavity = prepareCavity(d,m,*g,vehicle,rideHeight) ? ((vehicle || studioViewSubject) ? ease(float((studioClock-g->cavityBegan)/.18)) : 1.f) : 0.f;
                 d->SetFVF(D3DFVF_XYZ | D3DFVF_NORMAL | D3DFVF_TEX2 | D3DFVF_TEXCOORDSIZE1(1));
                 d->SetRenderState(D3DRS_ALPHABLENDENABLE, FALSE);
                 d->SetRenderState(D3DRS_ZWRITEENABLE, TRUE);
@@ -2509,12 +2557,14 @@ namespace gt4
             if (shadow) {
                 d->SetTexture(0, nullptr);
                 float shadowOpacity = thumbnail ? .9f : staticMainShadow && !studioViewSubject ? studioLighting::frame(16.).shadowOpacity : useStudioShadow ? studioLight.shadowOpacity : .55f;
-                if (prologueStyle > 0.f && !thumbnail && !studioViewSubject && !absolute && !staticMainShadow) {
-                    shadowOpacity += (studioLighting::frame(16.).shadowOpacity - shadowOpacity) * prologueStyle;
+                if (animatedShadowStyle() > 0.f && !thumbnail && !studioViewSubject && !absolute && !staticMainShadow) {
+                    shadowOpacity += (studioLighting::frame(16.).shadowOpacity - shadowOpacity) * animatedShadowStyle();
                 }
                 if (!thumbnail && !studioViewSubject && !absolute) {
                     shadowOpacity += (.80f - shadowOpacity) * studioSurfaceWeight;
                 }
+                const float pearlShadow=!thumbnail && !studioViewSubject && !absolute?pearlLavenderWeight*(1.f-hotPursuitStyle):0.f;
+                shadowOpacity+=(.43f-shadowOpacity)*pearlShadow;
                 d->SetRenderState(D3DRS_STENCILENABLE, TRUE);
                 d->SetRenderState(D3DRS_STENCILFUNC, D3DCMP_NOTEQUAL);
                 d->SetRenderState(D3DRS_STENCILMASK, 255);
@@ -2534,7 +2584,7 @@ namespace gt4
                         world.m[row][2] = row == 3 ? .003f : 0.f;
                     }
                     d->SetRenderState(D3DRS_STENCILREF, stencil);
-                    d->SetRenderState(D3DRS_TEXTUREFACTOR, color(0, opacity * strength));
+                    d->SetRenderState(D3DRS_TEXTUREFACTOR, color(pearlShadow>.001f?0x27223B:0, opacity * strength));
                     if ((vehicle || rideHeight) && m.cinematic.any()) {
                         for (size_t i = 0; i < m.batches.size(); ++i) {
                             const auto& b = m.batches[i];
@@ -3513,9 +3563,11 @@ namespace gt4
         bool photoWasActive=false,inspectionWasVisible=false;
         double returnAngleSelection=-1,returnAngleSession=-1;
         float returnAngleOffset=0;
+        int vehicleWarningMaxScroll=0;
         UINT presentationWidth = 0, presentationHeight = 0;
         float lastCarAngle = 0, lastCarSize = 1;
 #ifdef BODY_REVIEW
+        bool reviewCavityReady(const Mesh& mesh)const{const auto it=buffers.find(mesh.serial);return it!=buffers.end() && it->second.cavityReady;}
         float lastCarOpacity = 0;
         double lastPurchaseCavityReady=-1;
         float lastPurchaseOpacity=0;
@@ -3758,6 +3810,7 @@ namespace gt4
                   bool stageOnly = false,
                   const Mesh* extrasFraming = nullptr)
         {
+            prologueLabels=false;
             LARGE_INTEGER begin{}, frequency{};
             QueryPerformanceCounter(&begin);
             QueryPerformanceFrequency(&frequency);
@@ -3792,16 +3845,24 @@ namespace gt4
             const bool mainStudio = (!s.studioView.active || inheritedRoom) && s.page != Page::Prize;
             prologueStyle = mainStudio
                 ? s.prologueMix : 0.f;
+            hotPursuitStyle=mainStudio?s.hotPursuitMix:0.f;
+            pursuitWall=s.ui.hotPursuitWall>=0?studioViewSurfaceColor(s.ui.hotPursuitWall):0x234EA8;
+            pursuitFloor=s.ui.hotPursuitFloor>=0?studioViewSurfaceColor(s.ui.hotPursuitFloor):0xA5BBDD;
+            if(s.studioView.active && studioBackdropCode(s.studioView.settings,s.activeStyle(),s.activeBackground())==3) {
+                pursuitWall=s.studioView.settings.wallColor>=0?studioViewSurfaceColor(s.studioView.settings.wallColor):0x234EA8;
+                pursuitFloor=s.studioView.settings.floorColor>=0?studioViewSurfaceColor(s.studioView.settings.floorColor):0xA5BBDD;
+            }
+            if(hotPursuitStyle>.999f && !s.studioView.active)studioViewLightTint=studioViewPalettes[size_t(s.ui.hotPursuitLighting)].color;
             studioSurfaceWeight = 0.f;
             if (mainStudio) {
                 for (int index = StaticBackground; index < studioBackgroundCount; ++index) {
                     studioSurfaceWeight += s.backgroundBlend[size_t(index)];
                 }
-                studioSurfaceWeight = std::clamp(studioSurfaceWeight, 0.f, 1.f) * (1.f - prologueStyle);
+                studioSurfaceWeight = std::clamp(studioSurfaceWeight, 0.f, 1.f) * (1.f - animatedShadowStyle());
             }
-            staticMainShadow = s.activeBackground() != 0 && mainStudio && !s.shop.open();
+            staticMainShadow = s.activeBackground() != 0 && s.activeStyle()!=2 && mainStudio && !s.shop.open();
             darkGrayShadowWeight = mainStudio
-                ? std::clamp(s.backgroundBlend[DarkGrayBackground], 0.f, 1.f) * (1.f - prologueStyle) : 0.f;
+                ? std::clamp(s.backgroundBlend[DarkGrayBackground], 0.f, 1.f) * (1.f - animatedShadowStyle()) : 0.f;
             if (!d || !s.open || (!entries.empty() && s.selected >= entries.size())) {
                 return false;
             }
@@ -3892,8 +3953,9 @@ namespace gt4
             liveryBlendSupported = SUCCEEDED(d->GetDeviceCaps(&materialCaps)) &&
                 materialCaps.MaxTextureBlendStages >= 4 && materialCaps.MaxSimultaneousTextures >= 3 &&
                 (materialCaps.PrimitiveMiscCaps & D3DPMISCCAPS_PERSTAGECONSTANT) != 0;
-            if(main && occlusionQuality>0 && ((e.kind==9 || e.kind==10) || (s.purchase.active() && s.purchase.studioView()))) {
-                if(auto* gpu=upload(d,*main)) prepareCavity(d,*main,*gpu,nullptr,0,s.purchase.step==PurchaseStep::Handoff ? 8. : 0.);
+            for(auto& cached:buffers)if(cached.second.cavityBake && cached.second.bakeFrame+1<frameSerial)cached.second.cavityBake.reset();
+            if(main && occlusionQuality>0 && !s.shop.open() && !s.studioView.active && !s.ui.cinematic.active) {
+                if(auto* gpu=upload(d,*main)) prepareCavity(d,*main,*gpu,nullptr,0,16.);
             }
             const bool bikePose = main && (e.kind == 9 || e.kind == 10) && !s.shop.open() &&
                 s.page != Page::Prize;
@@ -3961,6 +4023,8 @@ namespace gt4
                     !s.ui.cinematic.active && s.ui.cinematic.mix <= .001f;
                 // Keep the floor at its settled position while models load and their entry camera moves
                 Camera browseBackdrop = cam;
+                Camera variantLabelCamera = cam;
+                float variantLabelSize = 1.f;
                 const float darkWeight = std::clamp(s.backgroundBlend[DarkGrayBackground], 0.f, 1.f) *
                                          (1.f - prologueStyle);
                 browseBackdrop.focal *= 1.f + (1.06f * 1.065f - 1.f) * darkWeight;
@@ -3983,18 +4047,18 @@ namespace gt4
                     const bool inspectionReturned=!s.studioView.active && inspectionWasVisible;
                     if (inspectionReturned) entryRenderableAt=s.clock-2.;
                     inspectionWasVisible=s.studioView.active;
-                    if (stagedEntry) {
+                    if (browseEntry) {
                         if(auto* gpu=upload(d,*main)) {
+                            if(occlusionQuality>0)prepareCavity(d,*main,*gpu,nullptr,0,16.);
                             if(entryRenderableAt<0.) entryRenderableAt=s.clock;
-                            if(occlusionQuality>0) prepareCavity(d,*main,*gpu,nullptr,0);
                         }
                     }
-                    const double revealAge = stagedEntry
+                    const double revealAge = browseEntry
                         ? (entryRenderableAt < 0. ? 0. : std::max(0., s.clock - entryRenderableAt))
                         : s.clock - s.changed;
                     const float entryScale = s.scale(revealAge);
                     const float targetSpan = adaptivePreviewSpan(span, compactThumbnail(e) || span < 2.8f);
-                    float previewSize = stagedEntry ? targetSpan / span : s.scale() * targetSpan / span;
+                    float previewSize = stagedEntry ? targetSpan / span : (browseEntry ? entryScale : s.scale()) * targetSpan / span;
                     if (stagedEntry && !protectedBike) {
                         angle = s.heading(revealAge) + pi;
                     }
@@ -4019,7 +4083,7 @@ namespace gt4
                         previewSize -= std::max(0.f, previewSize - safeSize) * browseMix;
                         const float radius = unscaledRadius * previewSize;
                         const auto tile = Carousel(W, H, s, entries.size()).box(int(s.selected));
-                        const float upperLimit = H * .12f, lowerLimit = tile.y - 30.f * scale * s.paintMix - H * .040f;
+                        const float upperLimit = H * .12f, lowerLimit = tile.y - s.lowerSelectionOffset(H) - 30.f * scale * s.paintMix - H * .040f;
                         float top = mainCam.cy, bottom = mainCam.cy;
                         for (V3 corner : {V3{0, -radius, 0}, V3{0, radius, 0},
                                           V3{0, -radius, height * previewSize}, V3{0, radius, height * previewSize}}) {
@@ -4105,8 +4169,12 @@ namespace gt4
                             (1.f-ease((bodyHeight-1.70f)/.15f)) : 0.f;
                         const float shortCabPickup = lightweight * ease((bodyHeight/bodyLength-.48f)/.06f) *
                             (1.f-ease((framing->roofBodyLength/bodyLength-.38f)/.10f));
-                        const float compactFit=std::min(W*(.48f-.03f*smallCabin+.06f*shortCabPickup)/bodyScreenWidth,
-                            H*(.46f-.04f*smallCabin+.05f*shortCabPickup)/bodyScreenHeight);
+                        const float canopyCoverage=framing->roofBodyLength/bodyLength;
+                        const float compactCanopy=ease((bodyHeight-1.60f)/.20f)*
+                            (1.f-ease((bodyLength-2.85f)/.30f))*
+                            ease((canopyCoverage-.30f)/.10f)*(1.f-ease((canopyCoverage-.58f)/.07f));
+                        const float compactFit=std::min(W*(.48f-.03f*smallCabin+.06f*shortCabPickup+.10f*compactCanopy)/bodyScreenWidth,
+                            H*(.46f-.04f*smallCabin+.05f*shortCabPickup+.10f*compactCanopy)/bodyScreenHeight);
                         float boost=standardFit+(std::max(standardFit,uprightFit)-standardFit)*utilityBody;
                         boost+=(std::min(boost,compactFit)-boost)*compactUtility;
                         boost+=(std::min(boost,compactFit)-boost)*lightweight*ease((bodyLength-2.45f)/.15f);
@@ -4119,7 +4187,7 @@ namespace gt4
                         const float headroom=utilityBody*ease((framing->high.z-framing->framingBodyHigh.z-.30f)/.7f);
                         const float upper = H * (framing->raisedAccessory ? .022f : .055f - .032f * headroom);
                         const auto tile = Carousel(W,H,s,entries.size()).box(int(s.selected));
-                        const float lower = tile.y - 30.f*scale*s.paintMix - H*.020f;
+                        const float lower = tile.y - s.lowerSelectionOffset(H) - 30.f*scale*s.paintMix - H*.020f;
                         for (const auto& slice : framing->framingSlices) {
                             if (slice.high < slice.low) { continue; }
                             const float bodyCeiling=framing->framingBodyHigh.z-framing->low.z;
@@ -4177,6 +4245,11 @@ namespace gt4
                             mediumBody * ease((bodyHeight-1.55f)/.10f) * (1.f-ease((bodyHeight-2.20f)/.18f)) * enclosedRoof : 0.f;
                         const float suvAdjustment=approvedPolice || monsterProfile ?1.f:(1.f-.06f*suvMix)*(1.f-.06f*fourDoorSUV);
                         boost*=suvAdjustment;
+                        if(e.kind==0 && e.vanBody && !monsterProfile && roofCoverage>.5f)boost*=.94f;
+                        const bool narrowUtility=bodyLength>3.8f&&bodyLength<5.3f&&bodyWidth<2.18f&&bodyHeight>1.75f&&bodyHeight<2.3f;
+                        const bool tallMPV=roofCoverage>.65f&&bodyHeight/bodyWidth>1.05f;
+                        const bool raisedPickup=framingClass==4&&roofCoverage>.58f&&roofCoverage<.65f;
+                        if(e.kind==0&&!e.vanBody&&!monsterProfile&&narrowUtility&&(tallMPV||raisedPickup))boost*=.95f;
                         if (framing->thinUpperAccessory) {
                             const float shortCabin=1.f-ease((bodyHeight-2.15f)/.30f);
                             const float tallCabin=ease((bodyHeight-3.0f)/.60f) * ease((bodyWidth/bodyLength-.33f)/.06f);
@@ -4220,6 +4293,10 @@ namespace gt4
                             }
                         }
                     }
+                    variantLabelCamera=mainCam;
+                    const float variantBodyHeight=framing->framingBodyHigh.z-framing->low.z;
+                    const float variantTall=ease((variantBodyHeight-1.45f)/.55f);
+                    variantLabelSize=previewSize*(1.f+(std::max(1.f,s.scale(0))-1.f)*variantTall);
                     // fit the settled pose first; feeding the dolly into camera fitting makes it pump during entry
                     if (stagedEntry && entryScale > 1.f) {
                         previewSize *= entryScale;
@@ -4465,7 +4542,9 @@ namespace gt4
                         snapshot->Release();
                     }
                 }
-                footerDrop=(1.f-reveal)*H*.093f;
+                prologueLabels=s.ui.showroomStyle==1 && !s.ui.cinematic.active && !s.photo.active;
+                const float footerOnlyReveal=(!s.ui.cinematic.active&&!s.photo.active)?ease(s.prologueFooterReveal):1.f;
+                footerDrop=(1.f-reveal*footerOnlyReveal)*H*.093f;
                 if (s.plateOpen) {
                     drawPlate(d, W, H, s);
                     keyboardPanel(d,W,H,s);
@@ -4480,8 +4559,8 @@ namespace gt4
                         const Carousel layout(W, H, s, entries.size());
                         for (int i = layout.first; i < layout.last; ++i) {
                             const auto box = layout.box(i);
-                            const int edge=int(W*.065f*prologueStyle);
-                            if(prologueStyle>=.999f && (box.x<edge || box.x+box.w>W-edge))continue;
+                            const int edge=prologueStyle>0.f?int(W*.065f):0;
+                            if(prologueStyle>0.f && (box.x<edge || box.x+box.w>W-edge))continue;
                             RECT stripClip{edge,0,int(width)-edge,int(height)};
                             d->SetScissorRect(&stripClip);
                             d->SetRenderState(D3DRS_SCISSORTESTENABLE,TRUE);
@@ -4572,8 +4651,8 @@ namespace gt4
                             label(d,
                                   caption,
                                   W * .5f,
-                                  H * (.82f+.0216667f*prologueStyle) + 25 * scale * s.paintMix,
-                                  fitted(caption, 22 * scale, W * .86f),
+                                  H * (.82f+.036f*prologueStyle) + 25 * scale * s.paintMix+s.lowerSelectionOffset(H),
+                                  fitted(caption, (22+4*prologueStyle) * scale, W * .86f),
                                   carStrip*(1.f-s.variantArrows.alpha(s.clock)),
                                   true, 0, false);
                             }
@@ -4590,7 +4669,7 @@ namespace gt4
                                 for(int dot=0;dot<dots;++dot) {
                                     const float active=1.f-ease((std::abs(dot-position)-2.f)/1.2f);
                                     const float radius=4.2f*scale;
-                                    const UIRect dotBox{start+dot*pitch-radius,H*.8376667f-radius,2*radius,2*radius};
+                                    const UIRect dotBox{start+dot*pitch-radius,H*.8376667f-radius+s.lowerSelectionOffset(H),2*radius,2*radius};
                                     pngIcon(d,L"prologue-dot.png",dotBox,alpha,0x363636);
                                     if(active>0.f)pngIcon(d,L"prologue-dot.png",dotBox,alpha*active,0xFFB52C);
                                 }
@@ -4619,12 +4698,13 @@ namespace gt4
                                                       s.clock, main ? main->paintMask : uint8_t(1));
                                 }
                             }
+                            const Paint& selectedPaint = e.paints.empty() ? paint : e.paints[std::min(s.paint,e.paints.size()-1)];
                             std::string paintLabel =
-                                paint.name.empty() ? "Paint " + std::to_string(s.paint + 1) + " / " + std::to_string(n)
-                                                   : paint.name;
+                                selectedPaint.name.empty() ? "Paint " + std::to_string(s.paint + 1) + " / " + std::to_string(n)
+                                                   : selectedPaint.name;
                             const unsigned displayedSlots = main ? paintSlotCount(main->paintMask) : 2;
                             for (unsigned slot = 2; slot < displayedSlots; ++slot) {
-                                paintLabel += " / " + paintNames.name(paint.ids[slot], paint.rgb[slot]);
+                                paintLabel += " / " + paintNames.name(selectedPaint.ids[slot], selectedPaint.rgb[slot]);
                             }
                             label(d,
                                   paintLabel,
@@ -4646,14 +4726,28 @@ namespace gt4
                         }
                         const float variantGroupAlpha=s.variantArrows.alpha(s.clock);
                         const float variantGroupRise=s.variantArrowRise()*scale;
+                        float variantHeadingShift=0;
+                        if(main){
+                            const auto upper=previewFramingHigh(e,*main);
+                            const float radius=.5f*std::hypot(main->high.x-main->low.x,main->high.y-main->low.y);
+                            const float bodyHeight=upper.z-main->low.z;
+                            float roof=H;
+                            for(float side:{-1.f,1.f}){
+                                float x,y,z,w;
+                                if(variantLabelCamera.project({0,side*radius*variantLabelSize,bodyHeight*variantLabelSize},x,y,z,w))roof=std::min(roof,y);
+                            }
+                            const float groupBottom=H*(s.showDealerPrices?.1938889f:.17f)+24.f*scale;
+                            variantHeadingShift=std::clamp(groupBottom+20.f*scale-roof,0.f,H*.09f);
+                        }
+
                         const auto& variantDisplay=s.variantSession?e:s.variantPresentation;
                         if(variantGroupAlpha>.001f){
-                            label(d,"Select the vehicle's variant",W*.5f,H*(s.showDealerPrices?.1083333f:.17f)+variantGroupRise,24*scale,variantGroupAlpha,true,0,infoStyle(d));
+                            label(d,"Select the vehicle's variant",W*.5f,H*(s.showDealerPrices?.1083333f:.17f)+variantGroupRise-variantHeadingShift,24*scale,variantGroupAlpha,true,0,infoStyle(d));
                             if(s.showDealerPrices && variantDisplay.price>=0){
                                 const auto price=shopMoney(variantDisplay.price);
                                 const float textSize=33.5f*scale,coinSize=32.f*scale;
                                 const float start=(W-textWidth(price,textSize,true)-coinSize)*.5f;
-                                const float y=H*.1938889f+variantGroupRise;
+                                const float y=H*.1938889f+variantGroupRise-variantHeadingShift;
                                 shopPriceMark(d,start+12.f*scale,y,.8f*scale,true,variantGroupAlpha);
                                 text(d,price,start+coinSize,y-17.f*scale,textSize,color(0x21150D,.8f*variantGroupAlpha),false,0,true);
                                 text(d,price,start+coinSize-scale,y-19.f*scale,textSize,color(0xFFFFFF,variantGroupAlpha),false,0,true);
@@ -4670,7 +4764,7 @@ namespace gt4
                                 float y=H*.44f+21.f*scale;
                                 if(s.variantMorphFromThumb){
                                     const float fromX=direction<0?W*.045f:W*.955f;
-                                    const float fromY=H*.725f+28.f*scale;
+                                    const float fromY=H*.725f+28.f*scale+s.lowerSelectionOffset(H);
                                     x=fromX+(x-fromX)*motion;y=fromY+(y-fromY)*motion;
                                 }
                                 pngIcon(d,direction<0?L"prologue-arrow-left.png":L"prologue-arrow-right.png",
@@ -4689,8 +4783,11 @@ namespace gt4
                             rect(d, centerX - iw * fit * .5f, top, iw * fit, ih * fit, color(0xFFFFFF, alpha), t);
                             return true;
                         };
+                        unsigned identityWidth=0,identityHeight=0;
+                        const bool hasIdentity=!galleryTitle.empty()||s.ui.collectionLogo||(s.ui.brandLogo&&logos.get(d,e.modelKey,true,identityWidth,identityHeight)&&identityWidth&&identityHeight);
+                        const float identityMix=hasIdentity?s.titleMix():0.f;
                         const bool carLogo =
-                            !s.ui.favoritesOnly && s.ui.carLogo && logo(false, W * .77f, H * .065f, W * .4f, H * .13f, 1 - s.titleMix());
+                            !s.ui.favoritesOnly && s.ui.carLogo && logo(false, W * .77f, prologueLabels?80.f*scale:H*.065f, W * .4f, H * .13f, prologueLabels?1.f:1 - identityMix);
                         if (!carLogo && (!s.ui.favoritesOnly || !entries.empty())) {
                             const auto& name = e.title.empty() ? e.name : e.title;
                             const auto regular = textStyle(false);
@@ -4701,6 +4798,15 @@ namespace gt4
                                                                      regular.widthScale}
                                                          : regular;
                             const auto style = [&]() -> TextStyle {
+                                if(!e.titleFontOverride.empty()){
+                                    static const std::map<std::string,std::pair<const wchar_t*,const wchar_t*>> choices={{"times new roman",{L"",L"Times New Roman"}},{"michroma",{L"Michroma-Regular.ttf",L"Michroma"}},{"damion",{L"Damion-Regular.ttf",L"Damion"}},{"kalam",{L"Kalam-Bold.ttf",L"Kalam"}},{"racing sans one",{L"RacingSansOne-Regular.ttf",L"Racing Sans One"}},{"liberation sans",{L"LiberationSans-Regular.ttf",L"Liberation Sans"}},{"liberation sans bold",{L"LiberationSans-Bold.ttf",L"Liberation Sans"}}};
+                                    const auto selected=choices.find(e.titleFontOverride);
+                                    if(selected!=choices.end()){
+                                        auto& saved=modelFontAtlases[e.titleFontOverride];if(!saved){saved=std::make_unique<ModelFontAtlas>();saved->asset.load((shopAssetRoot/L"fonts"/selected->second.first).wstring(),selected->second.second,e.titleFontOverride=="liberation sans bold"||e.titleFontOverride=="kalam"?FW_BOLD:FW_NORMAL);}
+                                        fontAtlas(d,saved->texture,saved->widths,saved->asset,64,128,e.titleFontOverride=="times new roman"?L"Times New Roman":nullptr,true,16);
+                                        if(saved->texture)return {saved->texture,saved->widths,64,128,1.f,16};
+                                    }
+                                }
                                 if (e.classId == 1 || e.classId == 4 || e.classId == 5 || e.classId == 11) {
                                     fontAtlas(d, shopSerifFont, shopSerifWidths, prizeNameAsset, 48, 80, L"Times New Roman");
                                     if (shopSerifFont) {
@@ -4718,9 +4824,9 @@ namespace gt4
                                         return {shopHeadingFont, shopHeadingWidths, 64, 128, 1.f};
                                     }
                                 } else if (e.classId == 8) {
-                                    fontAtlas(d, bikeTitleFont, bikeTitleWidths, bikeTitleAsset, 64, 128);
+                                    fontAtlas(d, bikeTitleFont, bikeTitleWidths, bikeTitleAsset, 64, 128, nullptr, true, 8);
                                     if (bikeTitleFont) {
-                                        return {bikeTitleFont, bikeTitleWidths, 64, 128, 1.f};
+                                        return {bikeTitleFont, bikeTitleWidths, 64, 128, 1.f, 8};
                                     }
                                 }
                                 return baseStyle;
@@ -4728,10 +4834,10 @@ namespace gt4
                             label(d,
                                   name,
                                   W * .77f,
-                                  H * .065f,
+                                  (prologueLabels?80.f*scale:H*.065f),
                                   fitted(name, (e.classId == 2 || e.classId == 3 || e.classId == 7 ? 58.f : 50.f) * scale,
                                          W * .40f, style),
-                                  1 - s.titleMix(),
+                                  prologueLabels?1.f:1 - identityMix,
                                   true,
                                   0,
                                   style);
@@ -4740,12 +4846,12 @@ namespace gt4
                         const bool pairAvailable=s.ui.brandLogo && s.ui.carLogo &&
                             logos.get(d,e.modelKey,true,brandWidth,brandHeight) && brandWidth && brandHeight &&
                             logos.get(d,e.modelKey,false,nameWidth,nameHeight) && nameWidth && nameHeight;
-                        const bool dealerAtLeft=pairAvailable && !galleryTitle.empty() && s.ui.dealershipLogo;
-                        dealerHeaderOffset=dealerAtLeft?52.f*scale:0.f;
+                        const bool dealerAtLeft=prologueLabels || (pairAvailable && !galleryTitle.empty() && s.ui.dealershipLogo);
+                        dealerHeaderOffset=dealerAtLeft&&!prologueLabels?52.f*scale:0.f;
                         lastIdentityHeaderOffset=dealerHeaderOffset;
                         const bool brandLogo =
-                            !s.ui.favoritesOnly && !(s.ui.dealershipLogo&&!galleryTitle.empty()&&!dealerAtLeft) && s.ui.brandLogo && logo(true, W * .80f, H * .065f, W * .30f, H * .12f, s.titleMix());
-                        if (!s.ui.favoritesOnly && (!brandLogo || dealerAtLeft)) {
+                            !s.ui.favoritesOnly && !(s.ui.dealershipLogo&&!galleryTitle.empty()&&!dealerAtLeft) && !(prologueLabels&&!galleryTitle.empty()) && s.ui.brandLogo && logo(true, prologueLabels?W*.20f:W*.80f, prologueLabels?80.f*scale:H*.065f, W * .30f, H * .12f, prologueLabels?1.f:identityMix);
+                        if (!s.ui.favoritesOnly && (!galleryTitle.empty()||s.ui.collectionLogo) && ((!brandLogo || dealerAtLeft) && !(prologueLabels && brandLogo && galleryTitle.empty()))) {
                             if (!collectionTried) {
                                 collectionTried = true;
                                 collectionLogo = galleryTitle.empty()?iconDictionary.load(d, assetPath(shopAssetRoot/L"icons.txd"), collectionPath.stem().wstring()):VehicleLogos::load(d,collectionPath);
@@ -4754,19 +4860,19 @@ namespace gt4
                                 D3DLOCKED_RECT pixels{};if(SUCCEEDED(collectionLogo.texture->LockRect(0,&pixels,nullptr,D3DLOCK_READONLY))){bool visible=false;for(unsigned y=0;y<collectionLogo.height&&!visible;++y){const auto* row=static_cast<const uint8_t*>(pixels.pBits)+y*pixels.Pitch;for(unsigned x=0;x<collectionLogo.width;++x)if(row[4*x+3]){visible=true;break;}}collectionLogo.texture->UnlockRect(0);if(!visible){collectionLogo.texture->Release();collectionLogo={};}}
                             }
                             if ((galleryTitle.empty()||s.ui.dealershipLogo) && collectionLogo.texture && collectionLogo.width && collectionLogo.height) {
-                                const float fit = std::min((dealerAtLeft?W*.32f:W*.34f) / collectionLogo.width,
-                                                           (dealerAtLeft?40.f*scale:H*.15f) / collectionLogo.height);
-                                rect(d, dealerAtLeft?46.f*scale:W * .79f - collectionLogo.width * fit * .5f, dealerAtLeft?19.f*scale:H * .065f,
+                                const float fit = std::min((dealerAtLeft&&!prologueLabels?W*.32f:W*.34f) / collectionLogo.width,
+                                                           (dealerAtLeft&&!prologueLabels?40.f*scale:H*.15f) / collectionLogo.height);
+                                rect(d, dealerAtLeft?46.f*scale:W * .79f - collectionLogo.width * fit * .5f, dealerAtLeft?(prologueLabels?80.f:19.f)*scale:H * .065f,
                                      collectionLogo.width * fit, collectionLogo.height * fit,
-                                     color(0xFFFFFF, dealerAtLeft?1.f:s.titleMix()), collectionLogo.texture);
+                                     color(0xFFFFFF, dealerAtLeft?1.f:identityMix), collectionLogo.texture);
                             } else if (!galleryTitle.empty()) {
                                 fontAtlas(d, shopSerifFont, shopSerifWidths, prizeNameAsset, 48, 80, L"Times New Roman");
                                 const auto heading = shopSerifFont ? TextStyle{shopSerifFont, shopSerifWidths, 48, 80, 1.f} : textStyle(true);
-                                label(d, galleryTitle, dealerAtLeft?46.f*scale:W * .79f, dealerAtLeft?19.f*scale:H * .079f,
-                                      fitted(galleryTitle, (dealerAtLeft?30.f:37.f) * scale, W * (dealerAtLeft?.34f:.38f), heading), dealerAtLeft?1.f:s.titleMix(), !dealerAtLeft, 0, heading);
+                                label(d, galleryTitle, dealerAtLeft?(prologueLabels?58.f:46.f)*scale:W * .79f, dealerAtLeft?(prologueLabels?80.f:19.f)*scale:H * .079f,
+                                      fitted(galleryTitle, (dealerAtLeft&&!prologueLabels?30.f:37.f) * scale, W * (dealerAtLeft&&!prologueLabels?.34f:.38f), heading), dealerAtLeft?1.f:identityMix, !dealerAtLeft, 0, heading);
                             } else {
-                                label(d, e.brand, dealerAtLeft?46.f*scale:W * .80f, dealerAtLeft?19.f*scale:H * .085f, 26 * scale, dealerAtLeft?1.f:s.titleMix(), !dealerAtLeft);
-                                label(d, "motor collection", dealerAtLeft?46.f*scale:W * .80f, dealerAtLeft?44.f*scale:H * .128f, 13 * scale, dealerAtLeft?1.f:s.titleMix(), !dealerAtLeft);
+                                label(d, e.brand, dealerAtLeft?46.f*scale:W * .80f, dealerAtLeft?(prologueLabels?80.f:19.f)*scale:H * .085f, 26 * scale, dealerAtLeft?1.f:identityMix, !dealerAtLeft);
+                                label(d, "motor collection", dealerAtLeft?46.f*scale:W * .80f, dealerAtLeft?(prologueLabels?110.f:44.f)*scale:H * .128f, 13 * scale, dealerAtLeft?1.f:identityMix, !dealerAtLeft);
                             }
                         }
                         }
@@ -4797,7 +4903,7 @@ namespace gt4
                         }
                         const auto help = contextualHelp(s, W, H, &e);
                         const bool describe = footerHelp.describe(help, s.ui.menu.focus(), s.clock);
-                        const bool handling = help.empty() && s.status.empty() && !describe &&
+                        const bool handling = !prologueLabels && help.empty() && s.status.empty() && !describe &&
                                               std::fmod(std::max(0., s.clock - s.footerBegan), s.purchase.active() ? 10. : 15.) >= (s.purchase.active() ? 5. : 10.);
                         std::string message = controls;
                         if (describe) {
@@ -4811,35 +4917,54 @@ namespace gt4
                         if (heavy) {
                             message = "Heavy. Why are things so heavy in the future? Is there a problem with the Earth's gravitational pull?";
                         }
+                        if(prologueLabels && s.page!=Page::Variant){
+                            // Presentation-only game-performance figures; native handling is never modified
+                            const bool powerValid=e.handlingValid&&std::isfinite(e.handlingMass)&&e.handlingMass>0&&std::isfinite(e.handlingAcceleration)&&e.handlingAcceleration>0&&std::isfinite(e.topSpeed)&&e.topSpeed>0;
+                            const double power=std::clamp(double(e.handlingMass)*std::max(0.f,e.handlingAcceleration)*.25*(std::max(0.f,e.topSpeed)/7.2)/745.7,0.,5000.);
+                            const double band=e.handlingEngine=='D'?2800.:e.kind==9?9000.:6000.;
+                            const double torque=power*7121./band/9.80665;
+                            char powerText[64]{},torqueText[64]{};std::snprintf(powerText,sizeof(powerText),"%.0f BHP / %.0f rpm",power,band);std::snprintf(torqueText,sizeof(torqueText),"%.2f kgfm / %.0f rpm",torque,band*.7);
+                            const std::string values[4]={e.handlingDrive=='4'?"4WD":e.handlingDrive=='F'?"FF":e.handlingDrive=='R'?"2WD":"--",e.power.empty()?(powerValid?powerText:"Power unavailable"):e.power,e.torque.empty()?(powerValid?torqueText:"Torque unavailable"):e.torque,std::to_string(int(e.handlingMass))+" kg"};
+                            const float xs[4]={.045f,.155f,.45f,.81f},ws[4]={.10f,.285f,.35f,.145f};
+                            for(int i=0;i<4;++i){UIRect box{W*xs[i],18*scale,W*ws[i],38*scale};buttonBackdrop(d,"prologue-handling",box,1,false);
+                                const float size=fitted(values[i],20*scale,box.w-16*scale,false);float x=box.x+(box.w-textWidth(values[i],size,false))*.5f;
+                                std::istringstream words(values[i]);std::string word;while(words>>word){const bool white=i==0||(!word.empty()&&std::isdigit(static_cast<unsigned char>(word[0])));if(white)label(d,word,x,box.y-3.f*scale,size,1,false,0,false);else{text(d,word,x+scale,box.y-2.f*scale,size,color(0xFFFFFF,.35f),false,0,false);text(d,word,x,box.y-3.f*scale,size,color(0),false,0,false);}x+=textWidth(word+" ",size,false);}
+                            }
+                        }
                         if (s.showDealerPrices && s.interfaceReveal>0 && !entries.empty()) {
-                            if(s.page!=Page::Variant)drawVehicleAccount(d, W, scale, e, paint, s.dealerBalance);
+                            if(s.page!=Page::Variant&&!prologueLabels)drawVehicleAccount(d, W, scale, e, paint, s.dealerBalance);
                             if (e.price >= 0 && s.page!=Page::Variant) {
-                                const float x = 63 * scale;
-                                const float y = (s.ui.classFilter >= 0 || s.ui.countryFilter >= 0 ? 112 : 91) * scale+dealerHeaderOffset;
+                                const float x = (prologueLabels?87.f:63.f) * scale;
+                                const float y = (prologueLabels?155.f:(s.ui.classFilter >= 0 || s.ui.countryFilter >= 0 ? 112.f : 91.f)) * scale+dealerHeaderOffset;
                                 shopPriceMark(d, x, y, scale, true);
                                 const std::string price = shopMoney(e.price);
+                                if(prologueLabels)label(d,price,127*scale,y-19*scale,34.667f*scale,1,false,0,true);
+                                else{
                                 text(d, price, 104 * scale, y - 17 * scale, 34.667f * scale,
                                      color(0x21150D, .8f), false, 0, true);
                                 text(d, price, 103 * scale, y - 19 * scale, 34.667f * scale,
                                      color(0xFFFFFF), false, 0, true);
+                                }
                             }
                         }
                         const bool emptyFavorites = s.ui.favoritesOnly && entries.empty();
+                        const float savedFooterFade=uiFade;uiFade*=footerOnlyReveal;
                         if (s.interfaceReveal>0 || s.ui.menu.open) {
-                            rect(d, 0, H * .907f+footerDrop, W, H * .093f, 0xFF000000);
+                            rect(d, 0, H * .907f+footerDrop, W, H * .093f, color(0));
                         }
                         if ((s.interfaceReveal>0 || s.ui.menu.open) && !emptyFavorites) {
                             drawFooterText(d, W, H, message, heavy || describe || handling || !s.status.empty(),
                                            s.clock, !heavy, !handling);
                             const FooterLayout footer(H);
-                            if (!heavy && s.page==Page::Cars && !s.purchase.active() && !(s.purchasePlate && s.plateOpen)) {
+                            if (!prologueLabels && !heavy && s.page==Page::Cars && !s.purchase.active() && !(s.purchasePlate && s.plateOpen)) {
                                 label(d,
                                   std::to_string(entries.empty() ? 0 : s.selected + 1) + " / " +
                                       std::to_string(entries.size()),
                                   W * .94f, footer.countY + footerDrop, footer.countHeight, 1, true);
                             }
                         }
-                        if(s.page!=Page::Variant){
+                        uiFade=savedFooterFade;
+                        if(s.page!=Page::Variant && !prologueLabels){
                         const float cx = 63 * scale, cy = 47 * scale+dealerHeaderOffset;
                         if (flags && !emptyFavorites) {
                             const float index = float(e.country);
@@ -4906,7 +5031,7 @@ namespace gt4
                     const bool notice = !s.searchNotice.empty() && s.clock < s.searchUntil;
                     if (notice) {
                         drawSearchNotice(d, W, H, s);
-                    } else if (!s.plateOpen && !s.searching && s.searchOpacity() <= .001f && !entries.empty() &&
+                    } else if (!prologueLabels && !s.plateOpen && !s.searching && s.searchOpacity() <= .001f && !entries.empty() &&
                                s.selected < entries.size() && s.ui.countryNotice(entries[s.selected].country, false, false)) {
                         drawCountryNotice(d, W, H);
                     }
@@ -4931,7 +5056,7 @@ namespace gt4
                     }
                     spawnReviewDialog(d, W, H, s);
                     drawCountryPicker(d,W,H,s);
-                    if (!s.purchase.active() && s.pointerVisible && (!s.ui.cinematic.active || s.ui.menu.open ||
+                    if (!s.vehicleWarningOpen && !s.purchase.active() && s.pointerVisible && (!s.ui.cinematic.active || s.ui.menu.open ||
                                              s.spawnReview != SpawnReview::None || s.plateOpen ||
                                              s.clock - s.ui.pointerMoved < 2.5)) {
                         cursor(d, s.pointerX * W, s.pointerY * H, scale * .85f, 1);
@@ -4946,6 +5071,7 @@ namespace gt4
             if (s.informationOpen || s.tutorialOpen()) {
                 drawInformation(d, W, H, s);
             }
+            drawVehicleWarning(d,W,H,s);
             if (s.photo.active && !s.photo.requested && s.clock - s.photo.flashBegan < .32) {
                 rect(d,0,0,W,H,color(0xFFFFFF,1.f-ease(float((s.clock-s.photo.flashBegan)/.32))));
             }

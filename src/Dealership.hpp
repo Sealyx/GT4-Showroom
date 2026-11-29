@@ -63,10 +63,10 @@ inline int galleryStyle(const wchar_t* ini, Gallery gallery, int mainPreference)
     const auto section = galleries[int(gallery)].section;
     wchar_t value[32]{};
     GetPrivateProfileStringW(section, L"Style", L"Default", value, 32, ini);
-    const int preset = !_wcsicmp(value, L"Prologue") ? 1 : 0;
+    const int preset = !_wcsicmp(value,L"Hot Pursuit")?2:!_wcsicmp(value, L"Prologue") ? 1 : 0;
     if (gallery == Gallery::Main) return mainPreference ? mainPreference : preset;
     GetPrivateProfileStringW(section, L"StyleOverride", L"", value, 32, ini);
-    return !_wcsicmp(value,L"Prologue") ? 1 : preset;
+    return !_wcsicmp(value,L"Hot Pursuit")?2:!_wcsicmp(value,L"Prologue") ? 1 : preset;
 }
 inline int galleryBackground(const wchar_t* ini, Gallery gallery) {
     const int fallback = gallery == Gallery::Ottos ? WeatheredSlateBackground : gallery == Gallery::AutoBahn ? VerticalBrushedBackground : gallery == Gallery::Coutt ? AgedConcreteBackground :
@@ -99,7 +99,7 @@ inline GalleryOptions readGallery(const wchar_t* ini, Gallery gallery) {
     GalleryOptions options;
     options.allowed=profile.classes;
     options.music=profile.music;
-    const auto musicPath=gallery==Gallery::Main ? (std::filesystem::path(ini).parent_path()/L"GT4Showroom/settings.ini").wstring() : std::wstring(ini);
+    const auto musicPath=gallery==Gallery::Main ? (std::filesystem::path(ini).parent_path()/L"GT4Showroom/settings/settings.ini").wstring() : std::wstring(ini);
     options.music = validatedMusicTrack(int(GetPrivateProfileIntW(gallery==Gallery::Main?L"Main":profile.section,L"Music",profile.music,musicPath.c_str())));
     if (gallery == Gallery::Main) return options;
     options.enabled = GetPrivateProfileIntW(profile.section,L"Enable",1,ini) != 0;

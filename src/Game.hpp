@@ -331,6 +331,7 @@ namespace gt4::game
                 buffer[i] = uint8_t(t[i]) < 128 ? t[i] : '?';
             }
         }
+        e.displayNameResolved=*buffer && std::strcmp(buffer,"NULL")!=0;
         e.name = *buffer && std::strcmp(buffer, "NULL") ? buffer
                                                         : (*key ? std::string(key) : "Vehicle " + std::to_string(id));
         e.paints = paints(mi);
@@ -338,6 +339,7 @@ namespace gt4::game
         e.topSpeed = h.valid ? h.limit : -1;
         e.price = h.price;
         e.handlingMass = h.mass;
+        e.handlingAcceleration=h.acceleration;e.handlingEngine=h.engine;
         e.handlingGears = h.gears;
         e.handlingDrive = h.drive;
         e.handlingValid = h.valid;
@@ -457,6 +459,8 @@ namespace gt4::game
         int (*component)(void*, const std::array<void*, cinematicComponentCount>*) = nullptr;
         TextureSnapshots textures{};
         void (*observeTexture)(const char*, void*, IDirect3DTexture9*, bool) = nullptr;
+        const std::unordered_map<void*,uint8_t>* lampAlpha=nullptr;
+        void (*observeLamp)(const char*,const char*,uint8_t,uint8_t,bool)=nullptr;
     };
 
     inline void* __cdecl extractAtomic(void* atomic, void* data)
@@ -525,6 +529,11 @@ namespace gt4::game
             const uint32_t rgb = ((rgba & 255) << 16) | (rgba & 0xFF00) | ((rgba >> 16) & 255);
             b.rgb = previewMaterialColor(rgb);
             b.alpha = float(rgba >> 24) / 255.f;
+            if(c.lampAlpha && b.alpha==0.f && _strnicmp(textureName.data(),"vehiclelights",13)==0){
+                const auto lamp=c.lampAlpha->find(material);
+                if(lamp!=c.lampAlpha->end()){const float restored=capturedLampAlpha(lamp->second,b.alpha,textureName.data(),node);if(c.observeLamp)c.observeLamp(node,textureName.data(),lamp->second,uint8_t(rgba>>24),restored!=b.alpha);if(restored!=b.alpha){b.alpha=restored;b.rgb=0xFFFFFF;}}
+            }
+
             b.component = c.component ? c.component(f, c.componentFrames) : -1;
             constexpr uint32_t markers[] = {0x3CFF00, 0xFF00AF, 0x00FFFF, 0xFF00FF};
             for (int j = 0; j < 4; ++j) {
@@ -538,6 +547,7 @@ namespace gt4::game
                     b.paint = slot->second;
                 }
             }
+            if(c.lampAlpha && c.lampAlpha->count(material)){b.paint=-1;b.rgb=0xFFFFFF;}
             if (b.paint >= 0) {
                 b.rgb = 0xFFFFFF;
                 c.out->paintMask |= uint8_t(1u << b.paint);

@@ -163,6 +163,7 @@ inline std::string ContextMenu::monitorTitle(int level) const
             return "Countries";
         case MenuBranch::Classes:
             return "Vehicle Classes";
+        case MenuBranch::CollectionLogo:return "Collection";
         case MenuBranch::Logos:
             return "Logos";
         case MenuBranch::Extras:
@@ -215,7 +216,7 @@ inline std::string ContextMenu::monitorValue(int level, int index) const
             return names[std::clamp(branch == MenuBranch::Antialiasing ? antialiasing : ambientOcclusion, 0, 3)];
         }
         if (branch == MenuBranch::ShowroomStyle) {
-            return styleChoice == 1 ? "Prologue" : "Default";
+            return styleChoice == 2 ? "Hot Pursuit" : styleChoice == 1 ? "Prologue" : "Default";
         }
         if (branch == MenuBranch::Music) { return "Track " + std::to_string(musicChoice); }
         if (branch == MenuBranch::Background) {
@@ -282,6 +283,7 @@ inline std::string ContextMenu::monitorValue(int level, int index) const
         if (branch == MenuBranch::Shadows) {
             return shadows ? "On" : "Off";
         }
+        if(branch==MenuBranch::CollectionLogo)return collectionLogo?"On":"Off";
         if(branch==MenuBranch::DealershipLogo)return dealershipLogo?"On":"Off";
         if (branch == MenuBranch::BrandLogo) {
             return brandLogo ? "On" : "Off";
@@ -416,6 +418,7 @@ inline std::string ContextMenu::help() const
     if (branch == MenuBranch::DisplayModelName || item.action == StudioAction::DisplayModelName) {
         return "Show the model name beside the vehicle name below the thumbnails";
     }
+    if(branch==MenuBranch::CollectionLogo||item.action==StudioAction::CollectionLogo)return "Show or hide collection identity in the keyboard showroom; manufacturer logos keep their existing priority";
     if (branch == MenuBranch::Logos) {
         return "Choose the manufacturer and car name logo display";
     }

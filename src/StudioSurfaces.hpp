@@ -39,6 +39,9 @@ namespace gt4
             if (compile) {
                 static constexpr char source[] = R"hlsl(
 float4 surface : register(c0);  // style, cove shift, lamp phase, opacity
+float4 pearlForward : register(c2);
+float4 pearlRight : register(c3);
+float4 pearlUp : register(c4);
 float4 view : register(c1);     // pixels tall, aspect ratio, wall texture
 
 float hash(float2 p)
@@ -78,6 +81,58 @@ float4 main(float2 uv:TEXCOORD0,float2 pixel:VPOS):COLOR0
     float3 wall, floorTint;
     float hue=surface.x;
     float lamp=surface.z;
+    if(hue>12.5){
+        if(view.z<.5){
+            float3 ray=normalize(pearlForward.xyz+pearlRight.xyz*(uv.x*2-1)*view.y+pearlUp.xyz*(1-uv.y*2));
+            float upper=smoothstep(-.06,.48,ray.z);
+            float3 environment=lerp(float3(.62,.48,.73),float3(.91,.91,.94),upper);
+            environment+=float3(.14,-.025,.045)*exp(-pow((ray.z-.04)/.28,2))*saturate(.5-.5*ray.x);
+            return float4(environment,surface.w);
+        }
+
+        float y=uv.y;
+        float3 pearl=lerp(float3(207,203,220),float3(225,224,236),smoothstep(0,.85,uv.x));
+        float band=exp(-pow((y-.285)/.105,2));
+        pearl-=float3(42,42,31)*band*(.95-.40*uv.x);
+        pearl+=float3(4,-1,3)*oval(uv,float2(.24,.13),float2(.38,.25));
+        float floorMix=smoothstep(.32,.62,y);
+        float3 satin=float3(190,185,214)+float3(12,11,13)*oval(uv,float2(.61,.65),float2(.70,.40));
+        satin-=float3(8,8,5)*smoothstep(.72,1,y);
+        float perspective=max(.06,y-.26);
+        float2 ground=float2((uv.x-.5)/perspective,1/perspective);
+        float fine=(field(ground*float2(145,210))-.5)*7.0;
+        fine+=(field(ground*float2(35,185))-.5)*5.0;
+        fine+=(field(ground*float2(5,65))-.5)*3.5;
+        float relief=field(ground*float2(70,120))-field(ground*float2(70,120)+float2(.37,.21));
+        fine+=relief*8.0;
+        float grain=hash(floor(pixel))-.5;
+        float2 micro=ground*float2(65,90);
+        float bump=field(micro);
+        float dx=field(micro+float2(.16,0))-bump;
+        float dz=field(micro+float2(0,.16))-bump;
+        float3 normal=normalize(float3(-dx*.18,1,-dz*.18));
+        float3 position=float3(ground.x*.65,0,ground.y*.45);
+        float3 viewer=normalize(float3(0,2.1,0)-position);
+        float3 light=normalize(float3(-2.5,4,2.8)-position);
+        float3 halfway=normalize(viewer+light);
+        float nv=max(.01,dot(normal,viewer)),nl=max(.01,dot(normal,light)),nh=saturate(dot(normal,halfway));
+        float roughness=.55+.025*(field(ground*25)-.5);
+        float a2=pow(roughness,4);
+        float denominator=nh*nh*(a2-1)+1;
+        float distribution=a2/(3.14159*denominator*denominator);
+        float fresnel=.045+.955*pow(1-saturate(dot(viewer,halfway)),5);
+        float k=pow(roughness+1,2)/8;
+        float masking=nv/(nv*(1-k)+k)*nl/(nl*(1-k)+k);
+        float specular=min(.35,distribution*fresnel*masking/(4*nv*nl));
+        satin+=(fine*.65+grain*.5)*view.z;
+        satin+=float3(235,230,248)*specular*.5*view.z;
+
+        float3 value=lerp(pearl,satin,floorMix);
+        value+=float3(15,-5,9)*oval(uv,float2(.21,.52),float2(.55,.25));
+        value+=float3(1,-7,7)*oval(uv,float2(.78,.49),float2(.45,.21));
+        return float4(saturate(value/255),surface.w);
+    }
+
     [branch] if (hue < -.5)
     {
         // Keep the wall fixed to the screen and place the cove and floor lights at ground level
@@ -155,13 +210,14 @@ float4 main(float2 uv:TEXCOORD0,float2 pixel:VPOS):COLOR0
         }
 
         bool draw(IDirect3DDevice9* device, float width, float height, int style, float floorShift,
-                  double seconds, float opacity, bool wallTexture)
+                  double seconds, float opacity, bool wallTexture, const float* pearlBasis=nullptr)
         {
-            if (style >= 4) { return regional.draw(device,width,height,style-4,floorShift,opacity,wallTexture); }
+            if (style >= 4 && style != 13) { return regional.draw(device,width,height,style-4,floorShift,opacity,wallTexture); }
             if (!available(device)) { return false; }
             const float values[]{float(style), floorShift, .026f * float(std::sin(seconds * .19)), opacity,
                                  height, width / height, wallTexture ? 1.f : 0.f, 0.f};
             device->SetPixelShaderConstantF(0, values, 2);
+            if(pearlBasis)device->SetPixelShaderConstantF(2,pearlBasis,3);
             device->SetRenderState(D3DRS_ZENABLE, FALSE);
             device->SetRenderState(D3DRS_ZWRITEENABLE, FALSE);
             device->SetRenderState(D3DRS_ALPHABLENDENABLE, opacity < 1.f);
