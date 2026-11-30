@@ -331,7 +331,7 @@ namespace gt4::game
                 buffer[i] = uint8_t(t[i]) < 128 ? t[i] : '?';
             }
         }
-        e.displayNameResolved=*buffer && std::strcmp(buffer,"NULL")!=0;
+        e.displayNameResolved=resolvedGxtDisplay(buffer);
         e.name = *buffer && std::strcmp(buffer, "NULL") ? buffer
                                                         : (*key ? std::string(key) : "Vehicle " + std::to_string(id));
         e.paints = paints(mi);

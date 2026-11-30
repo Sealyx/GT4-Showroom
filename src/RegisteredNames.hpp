@@ -1,6 +1,7 @@
 #pragma once
 #include "ModelNames.hpp"
 #include <algorithm>
+#include <cstring>
 #include <filesystem>
 #include <fstream>
 #include <map>
@@ -8,6 +9,8 @@
 
 namespace gt4
 {
+    inline bool resolvedGxtDisplay(const char* display) { return display&&*display&&std::strcmp(display,"NULL")!=0; }
+
     class RegisteredNames
     {
         struct Row
@@ -31,9 +34,10 @@ namespace gt4
             bool cars = false, mergedHandling = false,bareIDE=false;
             while (std::getline(in, line)) {
                 line = trimName(line.substr(0, line.find_first_of("#;")));
-                const auto folded = lowerName(line);
-                if(sectionsOnly && (folded=="vehicles.ide"||folded=="vehicle.ide")){bareIDE=true;continue;}
-                if(sectionsOnly && (folded=="handling.cfg"||folded=="carcols.dat"||folded=="carmods.dat"))bareIDE=false;
+                auto folded = lowerName(line);
+                if(!folded.empty()&&folded.back()==':' )folded=trimName(folded.substr(0,folded.size()-1));
+                if(sectionsOnly && (folded=="vehicles.ide"||folded=="vehicle.ide")){bareIDE=true;cars=true;mergedHandling=false;continue;}
+                if(sectionsOnly && (folded=="handling.cfg"||folded=="carcols.dat"||folded=="carmods.dat")){bareIDE=false;cars=false;}
                 if(bareIDE){std::string data=line;std::replace(data.begin(),data.end(),',',' ');std::istringstream prefix(data);std::string number,name,texture,type,handling,gxt,animation;int id=0;if(prefix>>number>>name>>texture>>type>>handling>>gxt>>animation)if(decimalModelId(number,id)&&(lowerName(type)=="car"||lowerName(type)=="mtruck"||lowerName(type)=="bike"||lowerName(type)=="bmx"))animations[id]=lowerName(animation);}
 
                 if (!folded.empty() && folded.front() == '[' && folded.back() == ']') {

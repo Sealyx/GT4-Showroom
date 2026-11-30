@@ -44,6 +44,8 @@ namespace gt4
                 return {SortBy::TopSpeed, true};
             case 4:
                 return {SortBy::Country, false};
+            case 6: return {SortBy::Id, true};
+            case 7: return {SortBy::TopSpeed, false};
             case 5:
                 return {SortBy::Id, false};
             default:

@@ -157,6 +157,7 @@ inline std::string ContextMenu::monitorTitle(int level) const
     }
     const auto branch = level == 1 ? childBranch() : thirdBranch();
     switch (branch) {
+        case MenuBranch::Sort:return "Sort by";
         case MenuBranch::Categories:
             return "Category";
         case MenuBranch::Countries:
@@ -226,25 +227,12 @@ inline std::string ContextMenu::monitorValue(int level, int index) const
             static constexpr const char* names[] = {"Auto", "Metric", "Imperial"};
             return names[std::clamp(unitFormat, 0, 2)];
         }
-        if (branch == MenuBranch::Sort) {
-            static const char* labels[] = {
-                "Ascending", "Descending", "Class", "Top Speed", "Countries", "Model ID"};
-            return labels[std::clamp(order, 0, 5)];
-        }
-        if (branch == MenuBranch::Countries) {
-            if (countryMask) {
-                return "Selected Countries";
-            }
-            return countryFilter < 0    ? "All Countries"
-                   : countryFilter == 0 ? "Unassigned"
-                                        : countryLabel(Country(countryFilter));
-        }
-        if (branch == MenuBranch::Classes) {
-            if (classMask) {
-                return "Selected Classes";
-            }
-            return classFilter < 0 ? "All Classes" : classNames[size_t(classFilter)];
-        }
+        if(branch==MenuBranch::Sort)return "Settings";
+        if(branch==MenuBranch::SortId)return order==5?"Ascending":order==6?"Descending":"Not Set";
+        if(branch==MenuBranch::SortName)return order==0||order==2?"Ascending":order==1?"Descending":"Not Set";
+        if(branch==MenuBranch::SortTopSpeed)return order==7?"Ascending":order==3?"Descending":"Not Set";
+        if(branch==MenuBranch::Countries)return categorySummary(countryMask,countryFilter,unsigned(countryCount),"All Countries",categoryOptionBits(true));
+        if(branch==MenuBranch::Classes)return categorySummary(classMask,classFilter,unsigned(classCount),"All Classes",categoryOptionBits(false));
         if (branch == MenuBranch::CinematicAnimation) {
             return cinematicAnimated ? "On" : "Off";
         }
@@ -484,7 +472,7 @@ inline bool ContextMenu::fieldOpensWindow(int level, int index) const
         return false;
     }
     const auto b = rows[size_t(index)].child;
-    return b == MenuBranch::Display || b == MenuBranch::Logos || b == MenuBranch::Extras || b == MenuBranch::Volume || b == MenuBranch::Reflections || b == MenuBranch::StudioViewReflections || b == MenuBranch::Categories ||
+    return b == MenuBranch::Display || b == MenuBranch::Logos || b == MenuBranch::Extras || b == MenuBranch::Volume || b == MenuBranch::Reflections || b == MenuBranch::StudioViewReflections || b == MenuBranch::Categories || b == MenuBranch::Sort ||
            rows[size_t(index)].action == StudioAction::EnterTransFender ||
            rows[size_t(index)].action == StudioAction::EnterPhoto ||
            rows[size_t(index)].action == StudioAction::Cinematic;

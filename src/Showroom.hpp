@@ -621,6 +621,7 @@ namespace gt4
         int activeStyle() const { return photo.active?photo.style:studioView.active&&studioView.settings.inheritStudio&&studioView.settings.showroomStyle>=0?studioView.settings.showroomStyle:inspectionStyle(); }
         int activeBackground() const { return photo.active?photo.background:studioView.active&&studioView.settings.inheritStudio&&studioView.settings.showroomBackground>=0?studioView.settings.showroomBackground:inspectionBackground(); }
         void chooseStudioViewBackground(int value) {
+            if((value==3&&!ui.hotPursuitUnlocked)||(value==100+PearlLavenderBackground&&!ui.pearlLavenderUnlocked))return;
             auto& v=studioView.settings;v.inheritedFloorQuality=-1;
             if(value==3 && studioBackdropCode(v,activeStyle(),activeBackground())!=3){v.wallColor=ui.hotPursuitWall;v.floorColor=ui.hotPursuitFloor;v.palette=ui.hotPursuitLighting;}
             v.inheritStudio=value<0||value>=100;
@@ -675,7 +676,7 @@ namespace gt4
         void adjustPhotoVisual(int index,int dir) {
             if(!dir || index<0 || index>=photo.visualCount())return;
             photo.side=dir<0?-1:1;
-            if(photo.studioViewContext){index=photo.visualRows[size_t(index)];if(index==9){const int code=studioBackdropCode(studioView.settings,activeStyle(),activeBackground());chooseStudioViewBackground(studioBackdropChoices(!animatedStudioBackdrop(code)).front());return;}}
+            if(photo.studioViewContext){index=photo.visualRows[size_t(index)];if(index==9){const int code=studioBackdropCode(studioView.settings,activeStyle(),activeBackground());chooseStudioViewBackground(studioBackdropChoices(!animatedStudioBackdrop(code),ui.hotPursuitUnlocked,ui.pearlLavenderUnlocked).front());return;}}
             const auto wrap=[dir](int value,int count){return (value+dir+count)%count;};
             const bool room=photo.studioViewContext;
             if(index==(room?6:4)) { if(room)studioView.settings.shadows=!studioView.settings.shadows;else photo.shadowChoice=!renderShadows();return; }
@@ -695,7 +696,7 @@ namespace gt4
             auto& v=studioView.settings;
             if(index==0) {
                 const int current=studioBackdropCode(v,activeStyle(),activeBackground());
-                const auto scenes=studioBackdropChoices(animatedStudioBackdrop(current));
+                const auto scenes=studioBackdropChoices(animatedStudioBackdrop(current),ui.hotPursuitUnlocked,ui.pearlLavenderUnlocked);
                 const auto found=std::find(scenes.begin(),scenes.end(),current);
                 const int position=found==scenes.end()?0:int(found-scenes.begin());
                 chooseStudioViewBackground(scenes[size_t(wrap(position,int(scenes.size())))]);
@@ -1080,18 +1081,18 @@ namespace gt4
             lastSearchById = searchById;
             searchResultId = -1;
             searchResultName.clear();
-            if (command == "realbig" && !allowRealBig) {
+            if (command == "surprizeme" && !allowRealBig) {
                 searchFailed=true;
-                searchNotice="REALBIG UNAVAILABLE AT THIS DEALERSHIP";
+                searchNotice="SURPRIZEME UNAVAILABLE AT THIS DEALERSHIP";
                 searchUntil=clock+2.8;
                 cue=Cue::Error;
                 return;
             }
-            if (command == "realbig") {
+            if (command == "surprizeme") {
                 const auto next = rollPrize(cars, random, secretUnlocks);
                 if (!next) {
                     searchFailed = true;
-                    searchNotice = "REALBIG: NO MATCHING MODELS";
+                    searchNotice = "SURPRIZEME: NO MATCHING MODELS";
                     searchUntil = clock + 2.8;
                     cue = Cue::Error;
                     return;
@@ -1120,15 +1121,16 @@ namespace gt4
                 return;
             }
             leavePrize();
+            if(command=="fiveo"||command=="wainkme") {
+                if(command=="fiveo")ui.hotPursuitUnlocked=true;else ui.pearlLavenderUnlocked=true;
+                ui.syncMenuPresentation();closeSearch();searchFailed=false;searchNotice="Cheat Activated";searchUntil=clock+2.8;cue=Cue::Accept;return;
+            }
             if (command == "enthusia" || command == "gt4") {
-                enthusia = command == "enthusia";
-                motionBegan = clock;
-                closeSearch();
-                searchFailed = false;
-                searchNotice = enthusia ? "ENTHUSIA PREVIEW" : "GT4 PREVIEW";
-                searchUntil = clock + 2.8;
-                cue = Cue::Accept;
-                return;
+                const bool wasEnthusia=enthusia;
+                enthusia=command=="enthusia"?!enthusia:false;
+                motionBegan=clock;closeSearch();searchFailed=false;
+                searchNotice=command=="enthusia"?(enthusia?"Cheat Activated":"Cheat Deactivated"):(wasEnthusia?"Preview Restored":"Preview Running");
+                searchUntil=clock+2.8;cue=Cue::Accept;return;
             }
             const auto kind = searchById ? SearchKind::Id : SearchKind::Name;
             const auto index = findModel(cars, query, lastSearchModel, kind);
@@ -1145,12 +1147,13 @@ namespace gt4
                 select(index, cars);
                 closeSearch();
                 searchNotice = "MODEL FOUND: " + cars[index].name + "  /  " + std::to_string(cars[index].id);
-                cue = Cue::Back;
+                cue = Cue::Accept;
             }
         }
 
         void begin(size_t total)
         {
+            enthusia=false;
             variantSession=variantDirty=variantRestore=false;variantChoices.clear();variantArrows={};variantMorphFromThumb=variantFromCars=false;variantArrowRiseFrom=14.f;variantArrowRiseTo=0.f;
             countryPicker={};
             plateOpen = plateEditing = false;

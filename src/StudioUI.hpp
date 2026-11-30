@@ -25,6 +25,15 @@ namespace gt4
             return a >= x && b >= y && a < x + w && b < y + h;
         }
     };
+    inline uint64_t enabledCategories(uint64_t mask,int legacy,unsigned count) {
+        const uint64_t all=(uint64_t(1)<<count)-1;
+        return mask?mask&all:legacy==-1?all:legacy>=0?(uint64_t(1)<<legacy):0;
+    }
+    inline std::string categorySummary(uint64_t mask,int legacy,unsigned count,const char* allLabel,uint64_t visible=~uint64_t(0)) {
+        visible&=(uint64_t(1)<<count)-1;auto bits=enabledCategories(mask,legacy,count)&visible;unsigned total=0;for(auto v=visible;v;v&=v-1)++total;unsigned enabled=0;
+        for(;bits;bits&=bits-1)++enabled;
+        return total&&enabled==total?allLabel:std::to_string(enabled)+" Enabled";
+    }
     enum class StudioAction
     {
         None,
@@ -169,7 +178,7 @@ namespace gt4
     enum class MenuBranch
     {
         None,
-        Sort,
+        Sort, SortId, SortName, SortTopSpeed,
         Countries,
         Classes,
         Shadows,
@@ -299,17 +308,19 @@ namespace gt4
         float x = .5f, y = .5f;
         double began = 0;
         mutable std::array<int, 3> monitorFirst{};
-        std::vector<int> available{-1}, classes{-1};
+        std::vector<int> available,classes;
+        uint64_t categoryOptionBits(bool countries) const {uint64_t bits=0;for(int id:countries?available:classes)bits|=uint64_t(1)<<id;return bits;}
         std::array<int, countryCount> counts{};
         std::array<int, classCount> classCounts{};
         std::array<std::vector<std::string>, 3> extras;
         bool selectionExtras = false;
         std::array<int, 3> extraChoice{{0, 0, 0}};
         bool collectionLogo=true;
+        bool hotPursuitUnlocked=false,pearlLavenderUnlocked=false;
 
         bool shadows = true, carLogo = false, brandLogo = false,
              displayModelId = false, displayModelName = false;
-        int order = 0, countryFilter = -1, classFilter = -1;
+        int order = 5, countryFilter = -1, classFilter = -1;
         uint64_t countryMask = 0, classMask = 0;
         int musicChoice = 1;
         int unitFormat = 0, backgroundChoice = 0, styleChoice = 0;
@@ -370,21 +381,18 @@ namespace gt4
 
         void setCountries(const std::array<int, countryCount>& c)
         {
-            if (counts == c) {
-                return;
-            }
             const int focused =
                 thirdBranch() == MenuBranch::Countries && countryRow >= 0 && size_t(countryRow) < available.size()
                     ? available[size_t(countryRow)]
                     : countryFilter;
             counts = c;
-            available = {-1};
+            available = {};
             for (size_t i = 0; i < countryCount; ++i) {
-                if (c[i] && countryRegistered[i]) {
+                if (c[i]>0 && countryRegistered[i]) {
                     available.push_back(int(i));
                 }
             }
-            std::sort(available.begin() + 1, available.end(), [&](int a, int b) {
+            std::sort(available.begin(), available.end(), [&](int a, int b) {
                 if (c[size_t(a)] != c[size_t(b)]) {
                     return c[size_t(a)] > c[size_t(b)];
                 }
@@ -408,13 +416,13 @@ namespace gt4
                     ? classes[size_t(countryRow)]
                     : classFilter;
             classCounts = c;
-            classes = {-1};
+            classes = {};
             for (size_t i = 0; i < classCount; ++i) {
-                if (c[i] && countryRegistered[i]) {
+                if (c[i]>0) {
                     classes.push_back(int(i));
                 }
             }
-            std::sort(classes.begin() + 1, classes.end(), [&](int a, int b) {
+            std::sort(classes.begin(), classes.end(), [&](int a, int b) {
                 return c[size_t(a)] != c[size_t(b)] ? c[size_t(a)] > c[size_t(b)]
                                                     : std::string(classNames[size_t(a)]) < classNames[size_t(b)];
             });
@@ -564,10 +572,11 @@ namespace gt4
                     }
                     return rows;
                 }
-                case MenuBranch::ShowroomStyle:
-                    return {{"Default", StudioAction::ShowroomStyle, 0, MenuBranch::None, styleChoice == 0},
-                            {"Prologue", StudioAction::ShowroomStyle, 1, MenuBranch::None, styleChoice == 1},
-                            {"Hot Pursuit", StudioAction::ShowroomStyle, 2, MenuBranch::None, styleChoice == 2}};
+                case MenuBranch::ShowroomStyle: {
+                    std::vector<MenuItem> rows{{"Default",StudioAction::ShowroomStyle,0,MenuBranch::None,styleChoice==0},{"Prologue",StudioAction::ShowroomStyle,1,MenuBranch::None,styleChoice==1}};
+                    if(hotPursuitUnlocked)rows.push_back({"Hot Pursuit",StudioAction::ShowroomStyle,2,MenuBranch::None,styleChoice==2});
+                    return rows;
+                }
                 case MenuBranch::Music:
                     {
                         std::vector<MenuItem> tracks;
@@ -585,6 +594,7 @@ namespace gt4
                                           BrushedSteelBackground, DarkGraphiteBackground, WarmBackground, AgedConcreteBackground,
                                           WeatheredSlateBackground, HorizontalBrushedBackground, CrackedPlasterBackground,
                                           VerticalBrushedBackground, MidnightSlateBackground, SmokySteelBackground, BlueMistBackground, PearlLavenderBackground}) {
+                            if(index==PearlLavenderBackground&&!pearlLavenderUnlocked)continue;
                             rows.push_back({studioBackgroundNames[size_t(index)], StudioAction::Background, index,
                                             MenuBranch::None, backgroundChoice == index});
                         }
@@ -597,13 +607,15 @@ namespace gt4
                             {"Metric", StudioAction::UnitFormat, 1, MenuBranch::None, unitFormat == 1},
                             {"Imperial", StudioAction::UnitFormat, 2, MenuBranch::None, unitFormat == 2}};
                 case MenuBranch::Sort:
-                    return {{"Model ID", StudioAction::SortModelId, 5, MenuBranch::None, order == 5},
-                            {"Ascending", StudioAction::SortAscending, 0, MenuBranch::None, order == 0},
-                            {"Descending", StudioAction::SortDescending, 1, MenuBranch::None, order == 1},
-                            {"Top Speed", StudioAction::SortSpeed, 3, MenuBranch::None, order == 3}};
+                    return {{"Model ID",StudioAction::None,-1,MenuBranch::SortId},
+                            {"Model Name",StudioAction::None,-1,MenuBranch::SortName},
+                            {"Top Speed",StudioAction::None,-1,MenuBranch::SortTopSpeed}};
+                case MenuBranch::SortId:return {{"Ascending",StudioAction::SortModelId,5,MenuBranch::None,order==5},{"Descending",StudioAction::SortModelId,6,MenuBranch::None,order==6}};
+                case MenuBranch::SortName:return {{"Ascending",StudioAction::SortAscending,0,MenuBranch::None,order==0||order==2},{"Descending",StudioAction::SortDescending,1,MenuBranch::None,order==1}};
+                case MenuBranch::SortTopSpeed:return {{"Ascending",StudioAction::SortSpeed,7,MenuBranch::None,order==7},{"Descending",StudioAction::SortSpeed,3,MenuBranch::None,order==3}};
                 case MenuBranch::Categories:
                     return {{"Class", StudioAction::None, -1, MenuBranch::Classes, classFilter >= 0 || classMask != 0},
-                            {"Country", StudioAction::None, -1, MenuBranch::Countries, countryFilter >= 0 || countryMask != 0}};
+                            {"Countries", StudioAction::None, -1, MenuBranch::Countries, countryFilter >= 0 || countryMask != 0}};
                 case MenuBranch::Countries: {
                     std::vector<MenuItem> r;
                     for (int c : available) {
@@ -611,7 +623,7 @@ namespace gt4
                         if (c >= 0) {
                             label += "  (" + std::to_string(counts[size_t(c)]) + ")";
                         }
-                        r.push_back({label, StudioAction::FilterCountry, c, MenuBranch::None, (countryMask ? (c >= 0 && (countryMask & (uint64_t(1) << c))) : countryFilter == c)});
+                        r.push_back({label, StudioAction::FilterCountry, c, MenuBranch::None, ((enabledCategories(countryMask,countryFilter,unsigned(countryCount)) & (uint64_t(1)<<c))!=0)});
                     }
                     return r;
                 }
@@ -622,7 +634,7 @@ namespace gt4
                         if (c >= 0) {
                             label += "  (" + std::to_string(classCounts[size_t(c)]) + ")";
                         }
-                        r.push_back({label, StudioAction::FilterClass, c, MenuBranch::None, (classMask ? (c >= 0 && (classMask & (uint64_t(1) << c))) : classFilter == c)});
+                        r.push_back({label, StudioAction::FilterClass, c, MenuBranch::None, ((enabledCategories(classMask,classFilter,unsigned(classCount)) & (uint64_t(1)<<c))!=0)});
                     }
                     return r;
                 }
@@ -635,7 +647,7 @@ namespace gt4
                 case MenuBranch::StudioViewScene: {
                     const int code=studioBackdropCode(studioViewSettings,styleChoice,backgroundChoice);
                     std::vector<MenuItem> rows;
-                    for(int value:studioBackdropChoices(animatedStudioBackdrop(code)))rows.push_back({studioBackdropName(value),StudioAction::StudioViewScene,value,MenuBranch::None,value==code});
+                    for(int value:studioBackdropChoices(animatedStudioBackdrop(code),hotPursuitUnlocked,pearlLavenderUnlocked))rows.push_back({studioBackdropName(value),StudioAction::StudioViewScene,value,MenuBranch::None,value==code});
                     return rows;
                 }
                 case MenuBranch::StudioViewColor:
@@ -855,7 +867,7 @@ namespace gt4
         bool monitorSubWindow() const
         {
             const auto b = childBranch();
-            return b == MenuBranch::Logos || b == MenuBranch::Extras || b == MenuBranch::Display || b == MenuBranch::Volume || b == MenuBranch::Reflections || b == MenuBranch::StudioViewReflections || b == MenuBranch::Categories;
+            return b == MenuBranch::Logos || b == MenuBranch::Extras || b == MenuBranch::Display || b == MenuBranch::Volume || b == MenuBranch::Reflections || b == MenuBranch::StudioViewReflections || b == MenuBranch::Categories || b == MenuBranch::Sort;
         }
 
         bool monitorSelectorWindow() const
@@ -1176,7 +1188,8 @@ namespace gt4
 
         void syncMenuPresentation()
         {
-            menu.collectionLogo=collectionLogo;menu.dealershipLogo=dealershipLogo;
+            menu.order=sortMode;menu.countryMask=countryMask;menu.classMask=classMask;menu.countryFilter=countryFilter;menu.classFilter=classFilter;
+            menu.hotPursuitUnlocked=hotPursuitUnlocked;menu.pearlLavenderUnlocked=pearlLavenderUnlocked;menu.collectionLogo=collectionLogo;menu.dealershipLogo=dealershipLogo;
             menu.backgroundChoice = backgroundStyle();
             menu.styleChoice = showroomStyle;
             menu.floorReflections = floorReflections();
@@ -1234,21 +1247,22 @@ namespace gt4
 
         int backgroundStyle() const
         {
-            if (dealerBackground >= 0 && !favoritesOnly) return dealerBackground;
+            if (dealerBackground >= 0 && !favoritesOnly) return dealerBackground==PearlLavenderBackground&&!pearlLavenderUnlocked?DefaultBackground:dealerBackground;
             if (!presentationContext() && !backgroundOverridden) return mainDefaultBackground;
-            return presentationBackground(*this, presentationContext());
+            const int selected=presentationBackground(*this, presentationContext());return selected==PearlLavenderBackground&&!pearlLavenderUnlocked?DefaultBackground:selected;
         }
 
         bool accepts(Country country, int category) const
         {
             const int index = classIndex(category);
             const bool hasCountry = countryMask ? (countryMask & (uint64_t(1) << unsigned(country))) != 0
-                                               : countryFilter < 0 || countryFilter == int(country);
+                                               : countryFilter == -1 || countryFilter == int(country);
             const bool hasClass = classMask ? (classMask & (uint64_t(1) << index)) != 0
-                                           : classFilter < 0 || classFilter == index;
+                                           : classFilter == -1 || classFilter == index;
             return hasCountry && hasClass;
         }
         bool collectionLogo=true;
+        bool hotPursuitUnlocked=false,pearlLavenderUnlocked=false;
         int hotPursuitWall=-1,hotPursuitFloor=-1,hotPursuitLighting=0;
         bool carLogo = false, brandLogo = false, displayModelId = false, displayModelName = false;
         double pointerMoved = 0;
@@ -1304,7 +1318,7 @@ namespace gt4
             result.sortMode = sortMode;
             result.countryFilter = countryFilter;
             result.classFilter = classFilter;
-            result.collectionLogo=collectionLogo;result.hotPursuitWall=hotPursuitWall;result.hotPursuitFloor=hotPursuitFloor;result.hotPursuitLighting=hotPursuitLighting;
+            result.hotPursuitUnlocked=hotPursuitUnlocked;result.pearlLavenderUnlocked=pearlLavenderUnlocked;result.collectionLogo=collectionLogo;result.hotPursuitWall=hotPursuitWall;result.hotPursuitFloor=hotPursuitFloor;result.hotPursuitLighting=hotPursuitLighting;
             result.carLogo = carLogo;
             result.brandLogo = brandLogo;
             result.displayModelId = displayModelId;
@@ -1327,11 +1341,11 @@ namespace gt4
             unitFormat = preferences.unitFormat;
             backgroundSelection = preferences.backgroundSelection;
             backgroundOverridden = preferences.backgroundOverridden;
-            showroomStyle = preferences.showroomStyle;
-            sortMode = preferences.sortMode;
+            showroomStyle = preferences.showroomStyle==2&&!preferences.hotPursuitUnlocked?0:preferences.showroomStyle;
+            sortMode = preferences.sortMode==4?5:preferences.sortMode==2?0:preferences.sortMode;
             countryFilter = preferences.countryFilter;
             classFilter = preferences.classFilter;
-            collectionLogo=preferences.collectionLogo;hotPursuitWall=preferences.hotPursuitWall;hotPursuitFloor=preferences.hotPursuitFloor;hotPursuitLighting=preferences.hotPursuitLighting;
+            hotPursuitUnlocked=preferences.hotPursuitUnlocked;pearlLavenderUnlocked=preferences.pearlLavenderUnlocked;collectionLogo=preferences.collectionLogo;hotPursuitWall=preferences.hotPursuitWall;hotPursuitFloor=preferences.hotPursuitFloor;hotPursuitLighting=preferences.hotPursuitLighting;
             carLogo = preferences.carLogo;
             brandLogo = preferences.brandLogo;
             displayModelId = preferences.displayModelId;

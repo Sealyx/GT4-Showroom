@@ -120,6 +120,7 @@ namespace gt4
         bool countryPresentationPriority = false;
         int language = 0;
         bool collectionLogo=true;
+        bool hotPursuitUnlocked=false,pearlLavenderUnlocked=false;
         int hotPursuitWall=-1,hotPursuitFloor=-1,hotPursuitLighting=0;
         bool carLogo = false, brandLogo = false, dealershipLogo = false, displayModelId = false, displayModelName = false;
         // bytes keep existing settings readable. playback uses gta's sliders
@@ -133,8 +134,8 @@ namespace gt4
                        return key == favoritesPresentationContext ? item.second.valid() : key != 0 && presentationContextKey(key & allCountryBits, -1, uint32_t(key >> countryContextBits), -1) == key &&
                            (key >> (countryContextBits+13)) == 0 && item.second.valid();
                    }) &&
-                   showroomStyle >= 0 && showroomStyle < studioStyleCount && backgroundSelection >= 0 && backgroundSelection < studioBackgroundCount && sortMode >= 0 && sortMode <= 5 && countryFilter >= -1 && countryFilter < int(countryCount) &&
-                   classFilter >= -1 && classFilter <= 12 && unitFormat >= 0 && unitFormat <= 2 &&
+                   showroomStyle >= 0 && showroomStyle < studioStyleCount && backgroundSelection >= 0 && backgroundSelection < studioBackgroundCount && sortMode >= 0 && sortMode <= 7 && countryFilter >= -2 && countryFilter < int(countryCount) &&
+                   classFilter >= -2 && classFilter <= 12 && unitFormat >= 0 && unitFormat <= 2 &&
                    antialiasing >= 0 && antialiasing <= 3 && ambientOcclusion >= 0 && ambientOcclusion <= 3 &&
                    vehicleReflections >= 0 && vehicleReflections <= 4 &&
                    std::all_of(presets.begin(), presets.end(), [](const PresentationPreset& preset) {
@@ -152,7 +153,7 @@ namespace gt4
 
         bool operator==(const StudioPreferences& other) const
         {
-            return hotPursuitWall==other.hotPursuitWall&&hotPursuitFloor==other.hotPursuitFloor&&hotPursuitLighting==other.hotPursuitLighting&&showroomStyle == other.showroomStyle && (!backgroundOverridden || backgroundSelection == other.backgroundSelection) &&
+            return hotPursuitUnlocked==other.hotPursuitUnlocked&&pearlLavenderUnlocked==other.pearlLavenderUnlocked&&hotPursuitWall==other.hotPursuitWall&&hotPursuitFloor==other.hotPursuitFloor&&hotPursuitLighting==other.hotPursuitLighting&&showroomStyle == other.showroomStyle && (!backgroundOverridden || backgroundSelection == other.backgroundSelection) &&
                    backgroundOverridden == other.backgroundOverridden &&
                    countryPresentationPriority == other.countryPresentationPriority &&
                    canonicalPresentationContexts(contexts) == canonicalPresentationContexts(other.contexts) && samePresentationPresets(presets,other.presets) && sortMode == other.sortMode && countryFilter == other.countryFilter &&
@@ -400,7 +401,7 @@ inline bool saveStudioPreferences(const std::filesystem::path& path,const Studio
         <<"[Settings]\n; File format version - leave at 1\nFormatVersion=1\n; 0=None, 1=Manufacturer only, 2=Vehicle name only, 3=Both\nLogos="<<int(preferences.brandLogo | (preferences.carLogo << 1))
         <<"\n; 1=Show collection identity in the keyboard showroom, 0=Hide it\nCollectionLogo="<<int(preferences.collectionLogo)<<"\n; Hot Pursuit color/floor: -1=Original, 0-10=Palette, 11=Black, 12=White; lighting: 0-10\nHotPursuitColor="<<preferences.hotPursuitWall<<"\nHotPursuitFloor="<<preferences.hotPursuitFloor<<"\nHotPursuitLighting="<<preferences.hotPursuitLighting
         <<"\n; 1=Dealership logo replaces the manufacturer in dealerships only, 0=Normal rules\nDealershipLogo="<<int(preferences.dealershipLogo)
-        <<"\n; Vehicle order: 1=Z-A, 2=A-Z, 3=Highest speed, 4=Country, 5=Model ID, 0=A-Z fallback\nSortMode="<<preferences.sortMode<<"\n; Last country filter: -1=All, 0=Unassigned, 1=United States, 2=Japan, 3=Italy, 4=France, 5=United Kingdom, 6=Germany, 7=Sweden, 8=China, 9=South Korea, 10=Canada, 11=Australia, 12=Russia, 13=Denmark, 14=Brazil, 15=Indonesia, 16=Malaysia, 17=Netherlands, 18=Belgium, 19=Spain, 20=Serbia, 21=Czech, 22=Romania, 23=Turkey, 24-48=Custom slots\nCountryFilter="<<preferences.countryFilter<<"\n; Last class filter: -1=All, 0=Normal, 1=Poor, 2=Rich, 3=Executive, 4=Worker, 5=Heavy, 6=Taxi, 7=Mopeds, 8=Motorbikes, 9=Leisure boats, 10=Work boats, 11=Bicycles, 12=Special\nClassFilter="<<preferences.classFilter
+        <<"\n; Vehicle order: 1=Z-A, 2=A-Z, 3=Highest speed, 4=Country, 5=Model ID ascending, 6=Model ID descending, 7=Top speed ascending, 0=Model name ascending\nSortMode="<<preferences.sortMode<<"\n; Last country filter: -2=None, -1=All, 0=Unassigned, 1=United States, 2=Japan, 3=Italy, 4=France, 5=United Kingdom, 6=Germany, 7=Sweden, 8=China, 9=South Korea, 10=Canada, 11=Australia, 12=Russia, 13=Denmark, 14=Brazil, 15=Indonesia, 16=Malaysia, 17=Netherlands, 18=Belgium, 19=Spain, 20=Serbia, 21=Czech, 22=Romania, 23=Turkey, 24-48=Custom slots\nCountryFilter="<<preferences.countryFilter<<"\n; Last class filter: -2=None, -1=All, 0=Normal, 1=Poor, 2=Rich, 3=Executive, 4=Worker, 5=Heavy, 6=Taxi, 7=Mopeds, 8=Motorbikes, 9=Leisure boats, 10=Work boats, 11=Bicycles, 12=Special\nClassFilter="<<preferences.classFilter
         <<"\n; Multi-country filter bitmask - 0 uses CountryFilter; bit N selects country N above\nCountryMask="<<preferences.countryMask<<"\n; Multi-class filter bitmask - 0 uses ClassFilter; bit N selects class N above\nClassMask="<<preferences.classMask
         <<"\n; Country or Class - the last filter changed supplies an untouched combined preset\nLastFilter="<<(preferences.countryPresentationPriority?"Country":"Class")
         <<"\n; 0=Auto by country, 1=Metric, 2=Imperial\nUnitFormat="<<preferences.unitFormat<<"\n; Shared edge smoothing quality: 0=Off, 1=Standard, 2=High, 3=Ultra\nAntialiasing="<<preferences.antialiasing
@@ -409,6 +410,8 @@ inline bool saveStudioPreferences(const std::filesystem::path& path,const Studio
         <<"\n; 1=Show model IDs next to vehicle names, 0=Hide\nDisplayModelId="<<preferences.displayModelId<<"\n; 1=Show internal model names next to vehicle names, 0=Hide\nDisplayModelName="<<preferences.displayModelName
         <<"\n\n"
         <<"[Audio]\n; Retained master volume (0-100) for compatibility - playback follows GTA audio sliders\nMaster="<<preferences.audio.value[0]<<"\n; Retained music volume (0-100) for compatibility - GTA audio options control playback\nMusic="<<preferences.audio.value[1]<<"\n; Retained effects volume (0-100) for compatibility - GTA audio options control playback\nEffects="<<preferences.audio.value[2]<<"\n";
+    if(preferences.hotPursuitUnlocked)text<<"\n[Unlocks]\nHotPursuit=1\n";
+    if(preferences.pearlLavenderUnlocked)text<<(preferences.hotPursuitUnlocked?"":"\n[Unlocks]\n")<<"PearlLavender=1\n";
     static constexpr std::array<const char*,5> quality{"Off","Low","Medium","High","Ultra"};
     const auto controls=[&](const PresentationPreset& preset,size_t slot) {
         const int floor=preset.floorQuality==inheritedFloorQuality?(presentationDefaultFloor(slot)?preset.reflectionQuality:0):preset.floorQuality;
@@ -504,6 +507,7 @@ inline bool loadStudioPreferences(const std::filesystem::path& path,StudioPrefer
         converted["showroom"]=sections["settings"];
         if(sections["main"].count("style"))converted["showroom"]["style"]=sections["main"]["style"];
         if(sections.count("audio"))converted["audio"]=sections["audio"];
+        if(sections.count("unlocks"))converted["unlocks"]=sections["unlocks"];
         for(const auto& item:sections){
             if(item.first!="main"&&item.first!="favorites"&&item.first.rfind("favorites.presets.",0)!=0&&item.first.rfind("main.presets.",0)!=0&&item.first.rfind("countries.",0)!=0&&item.first.rfind("classes.",0)!=0)continue;
             const auto split=item.first.find(".presets.");
@@ -573,6 +577,9 @@ inline bool loadStudioPreferences(const std::filesystem::path& path,StudioPrefer
        !flag("collectionlogo",loaded.collectionLogo)||!flag("carlogo",loaded.carLogo)||!flag("brandlogo",loaded.brandLogo)||!flag("dealershiplogo",loaded.dealershipLogo)||!flag("displaymodelid",loaded.displayModelId)||
        !flag("displaymodelname",loaded.displayModelName)||!number("audio","master",loaded.audio.value[0])||
        !number("audio","music",loaded.audio.value[1])||!number("audio","effects",loaded.audio.value[2]))return false;
+    int hot=0,pearl=0;
+    if(!number("unlocks","hotpursuit",hot)||!number("unlocks","pearllavender",pearl)||hot<0||hot>1||pearl<0||pearl>1)return false;
+    loaded.hotPursuitUnlocked=hot!=0;loaded.pearlLavenderUnlocked=pearl!=0;
     for(const auto item:std::array<std::pair<const char*,uint64_t*>,2>{{{"countrymask",&loaded.countryMask},{"classmask",&loaded.classMask}}}){
         const auto found=global.find(item.first);if(found==global.end())continue;
         try{size_t used=0;const auto value=std::stoull(found->second,&used,0);if(used!=found->second.size()||value>allCountryBits)return false;*item.second=uint64_t(value);}catch(...){return false;}

@@ -81,15 +81,17 @@ Right mouse opens the sidebar and never substitutes for Backspace. The pointer e
 - `[VanillaCountries]`: move an internal model name to another country, or remove it for a white badge. These assignments are independent of exclusions and `[Countries]`.
 - `[Countries]`: add-on model IDs or names; an unassigned add-on has a white badge.
 - `[Logos] Car=0` and `Manufacturer=0`: independent switches, both off by default. Put `car.png` and/or `brand.png` in `logos/<internal model name>/`. Each missing/invalid image falls back to its own text. All 212 vanilla folders are provided, including non-car vehicles; `cheetah` contains the sample images.
-- `[SecretUnlocks]`: `Model`, `EnableModkit`, `EnablePaintjob` and `EnableAbilities` configure REALBIG. Eligible vehicles must be visible and installed; tuning/paintjobs must exist for that vehicle. Each enabled reward gets one random heavy-ramming or bullet/explosion-proof ability.
+- `[SecretUnlocks]`: `Model`, `EnableModkit`, `EnablePaintjob` and `EnableAbilities` configure SURPRIZEME. Eligible vehicles must be visible and installed; tuning/paintjobs must exist for that vehicle. Each enabled reward gets one random heavy-ramming or bullet/explosion-proof ability.
 - `GT4Showroom/settings/vehicles.ini`: optional display metadata and paint names. `favorites.ini` stores personal Favorites and ordering; it is not replaced by a fresh personal Favorites file.
 
-In Cinematic, Space or clicking the car toggles rotation; drag the car to orbit and use the wheel to zoom. Backspace returns. Enter `ENTHUSIA`, `GT4` or `REALBIG` in model search for the alternate preview, normal preview or configured bonus vehicle.
+In Cinematic, Space or clicking the car toggles rotation; drag the car to orbit and use the wheel to zoom. Backspace returns. Enter `ENTHUSIA` in either model search to toggle the alternate preview; leaving the showroom resets it. `GT4` restores the normal preview. `SURPRIZEME` grants the configured bonus vehicle where rewards are allowed. `FIVEO` unlocks Hot Pursuit and `WAINKME` unlocks Pearl Lavender; their unlock entries appear in `GT4Showroom/settings/settings.ini` only after activation.
+
+Sort By opens a Settings panel with Model ID, Model Name and Top Speed dropdowns. One ascending/descending criterion is active at a time; the initial choice is Model ID Ascending. Category lists show only classes and registered countries with available vehicles. Empty classes/countries and unregistered custom slots stay hidden; partial selections show a numeric Enabled count for the visible options. These choices persist in settings.ini.
 
 
 ## Editable tracks and Prologue navigation assets
 
-Showroom audio uses `GT4Showroom/audio/track-1.wav` through `track-28.wav`. Tracks 1–8 are supplied; slots 9–28 accept custom PCM WAV tracks. Only existing files appear in Music choices, labeled Track N. Missing or out-of-range INI selections fall back to Track 1. Keyboard music stays in settings.ini [Main]; dealerships keep their separate Music entries in GT4Showroom.ini.
+Showroom audio uses `GT4Showroom/audio/track-1.wav` through `track-28.wav`. Tracks 1ï¿½8 are supplied; slots 9ï¿½28 accept custom PCM WAV tracks. Only existing files appear in Music choices, labeled Track N. Missing or out-of-range INI selections fall back to Track 1. Keyboard music stays in settings.ini [Main]; dealerships keep their separate Music entries in GT4Showroom.ini.
 
 The editable `icons.txd` textures `prologue-arrow-left` and `prologue-arrow-right` supply the Prologue thumbnail navigation arrows; `prologue-dot` supplies its gray/orange browsing indicators. The renderer controls tint, flickering and movement. Existing icon textures are preserved; no additional loose PNG folder is needed.
 

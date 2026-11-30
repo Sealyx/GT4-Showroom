@@ -133,9 +133,9 @@ namespace gt4
         return v.inheritStudio&&(v.showroomStyle==2||(v.showroomStyle<0&&style==2))?3:v.inheritStudio?(v.showroomStyle==1||(v.showroomStyle<0&&style==1)?200:100+(v.showroomBackground<0?background:v.showroomBackground)):int(v.scene);
     }
     inline bool animatedStudioBackdrop(int code) {return code==100+DefaultBackground||code==200||code==1||code==2||code==3;}
-    inline std::vector<int> studioBackdropChoices(bool animated) {
-        if(animated)return {100+DefaultBackground,200,1,2,3};
-        std::vector<int> codes;for(int i=1;i<studioBackgroundCount;++i)codes.push_back(100+i);
+    inline std::vector<int> studioBackdropChoices(bool animated,bool hotUnlocked=true,bool pearlUnlocked=true) {
+        if(animated){std::vector<int> codes{100+DefaultBackground,200,1,2};if(hotUnlocked)codes.push_back(3);return codes;}
+        std::vector<int> codes;for(int i=1;i<studioBackgroundCount;++i)if(i!=PearlLavenderBackground||pearlUnlocked)codes.push_back(100+i);
         codes.push_back(0);codes.push_back(4);return codes;
     }
     inline const char* studioBackdropName(int code) {return code==200?"Prologue":code>=100?studioBackgroundNames[size_t(code-100)]:studioViewSceneNames[size_t(code)];}

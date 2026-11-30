@@ -312,6 +312,7 @@ namespace gt4
         state.ui.dealershipLogo=readDealershipLogoSetting();
         state.ui.dealerBackground = gallery == Gallery::Main ? -1 : galleryBackground(ini.c_str(), gallery);
         state.ui.showroomStyle = galleryStyle(ini.c_str(), gallery, mainStyleChoice);
+        if(state.ui.showroomStyle==2&&!state.ui.hotPursuitUnlocked)state.ui.showroomStyle=0;
         state.ui.menu.musicChoice = state.ui.showroomStyle == 1 ? validatedMusicTrack(int(GetPrivateProfileIntW(L"Main",L"PrologueMusic",9,(std::filesystem::path(base)/L"GT4Showroom/settings/settings.ini").c_str()))) : galleryOptions.music;
         state.ui.mainDefaultBackground = galleryBackground(ini.c_str(), Gallery::Main);
         studioConfig = readStudioConfig(ini);
@@ -445,6 +446,7 @@ namespace gt4
         state.ui.menu.dealershipContext=gallery!=Gallery::Main;
         state.ui.dealershipLogo=readDealershipLogoSetting();
             state.ui.showroomStyle = galleryStyle(ini.c_str(), gallery, mainStyleChoice);
+        if(state.ui.showroomStyle==2&&!state.ui.hotPursuitUnlocked)state.ui.showroomStyle=0;
         state.ui.menu.musicChoice = state.ui.showroomStyle == 1 ? validatedMusicTrack(int(GetPrivateProfileIntW(L"Main",L"PrologueMusic",9,(std::filesystem::path(base)/L"GT4Showroom/settings/settings.ini").c_str()))) : galleryOptions.music;
         state.ui.mainDefaultBackground = galleryBackground(ini.c_str(), Gallery::Main);
             rebuildCatalogueView(mainVehicle);
@@ -504,7 +506,7 @@ namespace gt4
             facts.vanilla=vanillaVehicle(e.id);facts.resident=gta::modelReady(e.id);facts.nameResolved=e.displayNameResolved;
             facts.paintCount=std::min(8,int(game::field<uint8_t>(mi,0x2D0)));
             if(palette[0] && palette[1])for(int i=0;i<facts.paintCount;++i)for(int slot=0;slot<1;++slot)facts.badPalette=facts.badPalette||!palette[game::field<uint8_t>(mi,0x2B0+slot*8+i)];
-            char key[9]{};std::memcpy(key,static_cast<uint8_t*>(mi)+0x32,8);const auto registeredKey=registeredNames.gxtFor(e.id);facts.nameKey=registeredKey.empty()?key:registeredKey; const char* display=!facts.nameKey.empty()?reinterpret_cast<const char*(__thiscall*)(void*,const char*)>(0x6A0050)(reinterpret_cast<void*>(0xC1B340),facts.nameKey.c_str()):nullptr; facts.nameResolved=display && *display && std::strcmp(display,"NULL")!=0 && std::strcmp(display,facts.nameKey.c_str())!=0;
+            char key[9]{};std::memcpy(key,static_cast<uint8_t*>(mi)+0x32,8);const auto registeredKey=registeredNames.gxtFor(e.id);facts.nameKey=registeredKey.empty()?key:registeredKey; const char* display=!facts.nameKey.empty()?reinterpret_cast<const char*(__thiscall*)(void*,const char*)>(0x6A0050)(reinterpret_cast<void*>(0xC1B340),facts.nameKey.c_str()):nullptr; facts.nameResolved=resolvedGxtDisplay(display);
             const auto result=inspectVehicleData(facts,vehicleFiles.get());const auto& issues=result.issues;const bool unsafe=result.unsafe;
             if(unsafe)unsafeVehicles.insert(e.id);
             const auto identity=(e.modelName.empty()?e.name:e.modelName)+" ["+std::to_string(e.id)+"]";
@@ -1151,6 +1153,7 @@ namespace gt4
         state.ui.dealershipLogo=readDealershipLogoSetting();
         state.ui.dealerBackground = gallery == Gallery::Main ? -1 : galleryBackground(ini.c_str(), gallery);
         state.ui.showroomStyle = galleryStyle(ini.c_str(), gallery, mainStyleChoice);
+        if(state.ui.showroomStyle==2&&!state.ui.hotPursuitUnlocked)state.ui.showroomStyle=0;
         state.ui.menu.musicChoice = state.ui.showroomStyle == 1 ? validatedMusicTrack(int(GetPrivateProfileIntW(L"Main",L"PrologueMusic",9,(std::filesystem::path(base)/L"GT4Showroom/settings/settings.ini").c_str()))) : galleryOptions.music;
         state.ui.mainDefaultBackground = galleryBackground(ini.c_str(), Gallery::Main);
         studioConfig = readStudioConfig(ini);
@@ -1607,7 +1610,7 @@ namespace gt4
                                     blockActions();
                                     state.status =
                                         state.page == Page::Prize
-                                            ? "Prize tuning assets could not be loaded Try REALBIG again"
+                                            ? "Prize tuning assets could not be loaded Try SURPRIZEME again"
                                         : state.postSelectionCinematic
                                             ? "Customization could not be loaded Choose Stock or try again"
                                             : "Livery texture could not be loaded Choose No Livery or try again";
@@ -2345,6 +2348,7 @@ namespace gt4
         state.ui.dealershipLogo=readDealershipLogoSetting();
         state.ui.dealerBackground = gallery == Gallery::Main ? -1 : galleryBackground(ini.c_str(), gallery);
         state.ui.showroomStyle = galleryStyle(ini.c_str(), gallery, mainStyleChoice);
+        if(state.ui.showroomStyle==2&&!state.ui.hotPursuitUnlocked)state.ui.showroomStyle=0;
         state.ui.menu.musicChoice = state.ui.showroomStyle == 1 ? validatedMusicTrack(int(GetPrivateProfileIntW(L"Main",L"PrologueMusic",9,(std::filesystem::path(base)/L"GT4Showroom/settings/settings.ini").c_str()))) : galleryOptions.music;
         state.ui.mainDefaultBackground = galleryBackground(ini.c_str(), Gallery::Main);
         studioConfig = readStudioConfig(ini);

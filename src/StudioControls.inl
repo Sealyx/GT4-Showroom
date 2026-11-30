@@ -1,3 +1,4 @@
+void saveCataloguePreferences();
 inline Key previousCinematicHotspot, nextCinematicHotspot, pauseCinematic, photoHide, photoReset;
 
 void finishSettings()
@@ -45,7 +46,7 @@ void finishSettings()
         ui.applyPreferences(ui.menuPreferences);
         localization.select(ui.language);countryLanguage=ui.language;
         if (changed) {
-            saveStudioPreferences();
+            saveCataloguePreferences();
         }
         rebuildCatalogueView();
         refreshSelected();
@@ -131,6 +132,15 @@ void closeStudioPhoto(float width, float height)
     blockActions();
 }
 
+void saveCataloguePreferences()
+{
+    if(gallery==Gallery::Main){saveStudioPreferences();return;}
+    const auto path=std::filesystem::path(base)/L"GT4Showroom/settings/settings.ini";
+    auto saved=mainPreferences;loadStudioPreferences(path,saved);
+    saved.sortMode=state.ui.sortMode;saved.countryMask=state.ui.countryMask;saved.classMask=state.ui.classMask;saved.countryFilter=state.ui.countryFilter;saved.classFilter=state.ui.classFilter;saved.countryPresentationPriority=state.ui.countryPresentationPriority;
+    if(saveStudioPreferences(path,saved))mainPreferences=saved;
+}
+
 void requestStudioAction(StudioAction action)
 {
     if (action == StudioAction::None || state.busy() ||
@@ -184,6 +194,7 @@ void requestStudioAction(StudioAction action)
         blockActions();
         return;
     }
+    if((action==StudioAction::ShowroomStyle&&state.ui.menu.choice==2&&!state.ui.hotPursuitUnlocked)||(action==StudioAction::Background&&state.ui.menu.choice==PearlLavenderBackground&&!state.ui.pearlLavenderUnlocked)){state.cue=Cue::Error;blockActions();return;}
     if (action == StudioAction::ShowroomStyle) {
         if(state.ui.cinematic.active) {
             state.inspection.style=std::clamp(state.ui.menu.choice,0,studioStyleCount-1);
@@ -252,20 +263,16 @@ void requestStudioAction(StudioAction action)
         auto& mask = country ? ui.countryMask : ui.classMask;
         auto& legacy = country ? ui.countryFilter : ui.classFilter;
         const int choice = ui.menu.choice;
-        if (choice < 0) {
-            mask = 0;
-        } else {
-            if (!mask && legacy >= 0) {
-                mask = uint64_t(1) << legacy;
-            }
-            mask ^= uint64_t(1) << choice;
-        }
-        legacy = -1;
+        const unsigned total=country?unsigned(countryCount):unsigned(classCount);
+        mask=enabledCategories(mask,legacy,total);
+        if(choice>=0 && unsigned(choice)<total)mask^=uint64_t(1)<<choice;
+        legacy=mask? -1:-2;
+        if(mask==((uint64_t(1)<<total)-1)){mask=0;legacy=-1;}
         ui.syncMenuPresentation();
         // filters update the catalogue in place; the picker remains open for the next tick
         rebuildCatalogueView();
         refreshSelected();
-        saveStudioPreferences();
+        saveCataloguePreferences();
         ui.menu.open = ui.menu.sub = true;
         ui.menu.countryFocus = true;
         ui.menu.focusLevel = 2;
@@ -407,6 +414,12 @@ void requestStudioAction(StudioAction action)
         blockActions();
         return;
     }
+    if(action>=StudioAction::SortAscending&&action<=StudioAction::SortModelId) {
+        state.ui.countryShortcut=false;state.ui.sortMode=state.ui.menu.choice;studioConfig.sort=menuSort(state.ui.sortMode);
+        state.ui.menu.order=state.ui.sortMode;rebuildCatalogueView();refreshSelected();saveCataloguePreferences();
+        state.ui.menu.open=state.ui.menu.sub=true;state.ui.menu.monitorPicker=false;state.ui.menu.countryFocus=false;state.ui.menu.focusLevel=1;
+        state.cue=Cue::Accept;blockActions();return;
+    }
     state.ui.menu.open = false;
     state.ui.transition.request(action, state.clock);
     state.dragging = false;
@@ -425,7 +438,7 @@ void applyViewTransition()
     const bool persistentView = action >= StudioAction::SortAscending && action <= StudioAction::SortModelId;
     if (action >= StudioAction::SortAscending && action <= StudioAction::SortModelId) {
         state.ui.countryShortcut = false;
-        state.ui.sortMode = int(action) - int(StudioAction::SortAscending);
+        state.ui.sortMode = state.ui.menu.choice;
         studioConfig.sort = menuSort(state.ui.sortMode);
     } else if (action == StudioAction::Favorites && !state.ui.favoritesOnly) {
         if (state.selected < entries.size()) {
@@ -487,7 +500,14 @@ void favoriteSelection(bool add)
 
 void submitStudioSearch()
 {
+    const bool hot=state.ui.hotPursuitUnlocked,pearl=state.ui.pearlLavenderUnlocked;
     state.submitSearch(entries);
+    if(hot!=state.ui.hotPursuitUnlocked||pearl!=state.ui.pearlLavenderUnlocked) {
+        const auto path=std::filesystem::path(base)/L"GT4Showroom/settings/settings.ini";
+        auto saved=mainPreferences;loadStudioPreferences(path,saved);
+        saved.hotPursuitUnlocked|=state.ui.hotPursuitUnlocked;saved.pearlLavenderUnlocked|=state.ui.pearlLavenderUnlocked;
+        if(saveStudioPreferences(path,saved)){mainPreferences.hotPursuitUnlocked=saved.hotPursuitUnlocked;mainPreferences.pearlLavenderUnlocked=saved.pearlLavenderUnlocked;}
+    }
     state.ui.dock = true;
     state.ui.keyboard.open = false;
     if (state.page == Page::Prize) {
@@ -614,6 +634,7 @@ void interaction(const PadActions& pad, float W, float H, double dt, uint64_t ti
                 blockActions();return;
             }
             if(picker.confirmMotion.leaving>=0)return;
+            const bool confirmReturn=picker.confirmReturn.poll((GetAsyncKeyState(VK_RETURN)&0x8000)!=0,tick);
             const float scale=H/720.f;const float bw=640*scale,bh=182*scale;
             const float bx=(W-bw)*.5f,by=(H-bh)*.5f+picker.confirmMotion.offset(state.clock,H);
             if(leftPress||rightPress){picker.confirmChoice=1-picker.confirmChoice;state.cue=Cue::Move;}
@@ -622,7 +643,7 @@ void interaction(const PadActions& pad, float W, float H, double dt, uint64_t ti
                 const UIRect button{bx+bw*.5f+(i?12:-192)*scale,by+bh-48*scale,180*scale,30*scale};
                 if((moved||click)&&button.contains(state.pointerX*W,state.pointerY*H)){picker.confirmChoice=i;clicked=click;}
             }
-            if(accept||clicked||goBack||context){picker.dismissConfirmation(!(goBack||context)&&picker.confirmChoice==0,state.clock);state.cue=picker.confirmYes?Cue::Accept:Cue::Back;blockActions();}
+            if(accept||confirmReturn||clicked||goBack||context){picker.dismissConfirmation(!(goBack||context)&&picker.confirmChoice==0,state.clock);state.cue=picker.confirmYes?Cue::Accept:Cue::Back;blockActions();}
             return;
         }
         const int selectionBefore=picker.selected;
