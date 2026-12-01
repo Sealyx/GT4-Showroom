@@ -80,6 +80,19 @@ namespace gt4
         return camera;
     }
 
+    inline Camera unrolledPhotoBackdropCamera(Camera camera,float angle) {
+        if(std::abs(angle)>.000001f){const auto right=camera.right,up=camera.up;const float c=std::cos(angle),s=std::sin(angle);camera.right=right*c-up*s;camera.up=right*s+up*c;}
+        return camera;
+    }
+
+    inline void panPhotoCamera(StudioViewPhoto& photo, const Camera& camera, float horizontal, float vertical)
+    {
+        const V3 delta=camera.right*horizontal+camera.up*vertical;
+        photo.panX=std::clamp(photo.panX+delta.x,-8.f,8.f);
+        photo.panY=std::clamp(photo.panY+delta.y,-8.f,8.f);
+        photo.panZ=std::clamp(photo.panZ+delta.z,-3.f,8.f);
+    }
+
     inline StudioViewPhoto returningPhotoPose(const StudioViewPhoto& photo,const CinematicStudio& studioView,double now) {
         auto pose=photo;
         const float t=photo.returnAlpha(now),keep=1.f-t;

@@ -251,7 +251,7 @@ namespace gt4
             const int floor=renderFloorQuality(),vehicle=renderVehicleQuality();
             const bool shadows=renderShadows();
             const auto cinematic=ui.cinematic;
-            if(studioView.active)photo.begin(studioView,clock,false);else photo.beginCinematic(clock,resume);
+            if(studioView.active)photo.begin(studioView,clock,resume);else photo.beginCinematic(clock,resume);
             photo.originalStudioView=studioView;photo.originalCinematic=cinematic;photo.originalBegan=clock;
             photo.background=background;photo.style=style;
             syncPhotoVisualRows();
@@ -261,7 +261,7 @@ namespace gt4
             const auto retained=photo;
             if(studioView.active)photo.begin(studioView,clock,false);else photo.beginCinematic(clock,false);
             photo.originalStudioView=retained.originalStudioView;photo.originalCinematic=retained.originalCinematic;photo.originalBegan=retained.originalBegan;
-            photo.style=retained.style;photo.background=retained.background;
+            photo.style=retained.style;photo.background=retained.background;photo.hotspots=retained.hotspots;photo.animationEdited=retained.animationEdited;photo.rotationEdited=retained.rotationEdited;
             photo.floorQuality=retained.floorQuality;photo.vehicleQuality=retained.vehicleQuality;photo.shadowChoice=retained.shadowChoice;
             photo.panelX=retained.panelX;photo.panelY=retained.panelY;
             syncPhotoVisualRows();
@@ -274,16 +274,41 @@ namespace gt4
             return from+(target-from)*photo.returnAlpha(clock);
         }
         void closePhoto() {
+            ui.vehicle.endWheelDrag();
             photo.returnStudioView=studioView;
+            const auto photoCinematic=ui.cinematic;
 
             photo.end(studioView,clock);
             if(photo.studioViewContext) {
                 studioView=photo.originalStudioView;
                 studioView.lastClock=studioView.lastActivity=clock;
+                if(photo.rotationEdited) {
+                    const float yaw=photo.returnStudioView.yaw(clock);
+                    studioView.heldMotion=photo.returnStudioView.elapsed(clock);
+                    studioView.motionBegan=clock;studioView.paused=photo.returnStudioView.paused;
+                    studioView.yawOffset+=std::remainder(yaw-studioView.yaw(clock),CinematicStudio::fullTurn);
+                }
+                if(photo.animationEdited) {
+                    studioView.settings.animate=photo.returnStudioView.settings.animate;
+                    studioView.heldBackground=photo.returnStudioView.backgroundElapsed(clock);
+                    studioView.backgroundBegan=clock;studioView.backgroundPaused=photo.returnStudioView.backgroundPaused;
+                }
+                studioView.syncBackground(clock);
                 photo.entryYaw=studioView.yaw(clock);
             }
             ui.cinematic=photo.originalCinematic;
+            if(photo.animationEdited) {
+                ui.cinematic.animate=photoCinematic.animate;
+                ui.cinematic.lightHeld=photoCinematic.lightTime(clock);ui.cinematic.lightBegan=clock;
+            }
+            if(photo.rotationEdited) {
+                const bool paused=photo.studioViewContext?photo.returnStudioView.paused:photoCinematic.paused;
+                if(photo.studioViewContext){if(ui.cinematic.paused!=paused)ui.cinematic.toggle(clock);}
+                else {ui.cinematic.yaw=photoCinematic.angle(clock);ui.cinematic.began=clock;ui.cinematic.paused=paused;}
+            }
 
+            ui.cinematic.grabbed=ui.cinematic.dragged=false;
+            photo.mouseReturnFence=true;
             photo.returning=true;photo.returnBegan=clock;
         }
         bool vehicleWarningOpen=false,vehicleWarningWelcome=false;
@@ -572,7 +597,7 @@ namespace gt4
 
         bool hotspotsEnabled() const
         {
-            return ui.menu.allowHotspots && (studioView.active ? studioView.hotspots : ui.vehicle.hotspots);
+            return ui.menu.allowHotspots && (photo.active ? photo.hotspots : studioView.active ? studioView.hotspots : ui.vehicle.hotspots);
         }
 
         float entryAudioGain() const
@@ -641,17 +666,19 @@ namespace gt4
             photo.visualRows={9,0};
             if(customizableStudioBackdrop(code)){photo.visualRows.push_back(1);photo.visualRows.push_back(2);if(code!=0)photo.visualRows.push_back(3);}
             if(animatedStudioBackdrop(code))photo.visualRows.push_back(4);
-            photo.visualRows.insert(photo.visualRows.end(),{5,6,7,8});
+            photo.visualRows.insert(photo.visualRows.end(),{5,6,7,8,10});
             photo.row=std::clamp(photo.row,0,photo.visualCount()-1);
         }
         const char* photoVisualName(int index) const {
             if(photo.studioViewContext){index=photo.visualRows[size_t(index)];if(index==9)return "Type";}
+            if(index==(photo.studioViewContext?10:7))return "Hotspots";
             static constexpr const char* studio[]{"Background","Style","Animation","Rotation","Shadows","Floor Reflections","Vehicle Reflections"};
             static constexpr const char* room[]{"Background","Color","Floor","Lighting","Animation","Rotation","Shadows","Floor Reflections","Vehicle Reflections"};
             return photo.studioViewContext?room[index]:studio[index];
         }
         std::string photoVisualValue(int index) const {
             if(photo.studioViewContext){index=photo.visualRows[size_t(index)];if(index==9)return animatedStudioBackdrop(studioBackdropCode(studioView.settings,activeStyle(),activeBackground()))?"Animated":"Static";}
+            if(index==(photo.studioViewContext?10:7))return hotspotsEnabled()?"On":"Off";
             static constexpr const char* quality[]{"Off","Low","Medium","High","Ultra"};
             const bool room=photo.studioViewContext;
             if(index==(room?6:4))return renderShadows()?"On":"Off";
@@ -677,6 +704,11 @@ namespace gt4
             if(!dir || index<0 || index>=photo.visualCount())return;
             photo.side=dir<0?-1:1;
             if(photo.studioViewContext){index=photo.visualRows[size_t(index)];if(index==9){const int code=studioBackdropCode(studioView.settings,activeStyle(),activeBackground());chooseStudioViewBackground(studioBackdropChoices(!animatedStudioBackdrop(code),ui.hotPursuitUnlocked,ui.pearlLavenderUnlocked).front());return;}}
+            if(index==(photo.studioViewContext?10:7)) {
+                if(ui.menu.allowHotspots)photo.hotspots=!photo.hotspots;
+                if(!photo.hotspots){ui.vehicle.focus=-1;ui.vehicle.endWheelDrag();}
+                return;
+            }
             const auto wrap=[dir](int value,int count){return (value+dir+count)%count;};
             const bool room=photo.studioViewContext;
             if(index==(room?6:4)) { if(room)studioView.settings.shadows=!studioView.settings.shadows;else photo.shadowChoice=!renderShadows();return; }
@@ -689,8 +721,8 @@ namespace gt4
             if(!room) {
                 if(index==0&&!photo.style){photo.background=wrap(photo.background,studioBackgroundCount);photo.floorQuality=photo.shadowChoice=-1;}
                 if(index==1){photo.style=1-photo.style;photo.floorQuality=photo.shadowChoice=-1;}
-                if(index==2)ui.cinematic.setAnimation(!ui.cinematic.animate,clock);
-                if(index==3)ui.cinematic.toggle(clock);
+                if(index==2){photo.animationEdited=true;ui.cinematic.setAnimation(!ui.cinematic.animate,clock);}
+                if(index==3){photo.rotationEdited=true;ui.cinematic.toggle(clock);}
                 return;
             }
             auto& v=studioView.settings;
@@ -706,8 +738,8 @@ namespace gt4
                 if(index==1)v.wallColor=wrap(v.wallColor+1,studioViewWhite+2)-1;
                 if(index==2)v.floorColor=wrap(v.floorColor+1,studioViewWhite+2)-1;
                 if(index==3)v.palette=wrap(v.palette,int(studioViewPalettes.size()));
-            } else if(index==4){v.animate=!v.animate;studioView.syncBackground(clock);ui.cinematic.setAnimation(v.animate,clock);}
-            else studioView.toggle(clock);
+            } else if(index==4){photo.animationEdited=true;v.animate=!v.animate;studioView.syncBackground(clock);ui.cinematic.setAnimation(v.animate,clock);}
+            else {photo.rotationEdited=true;studioView.toggle(clock);}
         }
 
         void requestSpawn()

@@ -26,7 +26,7 @@ Gran Turismo 4 inspired vehicle showroom and spawner for classic GTA San Andreas
 - For add-on vehicles: their correctly registered models, textures and any loader/limit-adjuster configuration they already require.
 - **VehFuncs and IVF are optional**; install them when the particular vehicle requires their features. They are not included in this package.
 
-**CLEO and MoonLoader are NOT REQUIRED**. 
+**CLEO and MoonLoader are NOT REQUIRED**.
 
 No font installation or build toolchain is needed to play. Mobile, Definitive Edition and unverified executable editions are unsupported.
 
@@ -52,6 +52,34 @@ No font installation or build toolchain is needed to play. Mobile, Definitive Ed
 | GTSPAWN | Type outside search to reload settings |
 
 Right mouse opens the sidebar and never substitutes for Backspace. The pointer eases toward the highlighted control after keyboard, wheel or controller navigation, including prize/search/sidebar controls. Mouse movement takes control back; leaving the mouse idle does not start a timed snap-back. The lower vehicle scrollbar can also be dragged.
+
+### Photo Lab keyboard and mouse
+
+| Input | Action |
+| --- | --- |
+| RMB drag | Orbit/look around the vehicle |
+| Shift + RMB drag | Pan in the camera's screen plane |
+| W / A / S / D | Pan camera up / left / down / right, relative to the current view |
+| Mouse wheel | Zoom |
+| + / - on the main keyboard | Increase / decrease FOV |
+| Q / E | Roll left / right |
+| Arrow keys | Navigate rows; Left/Right adjust the focused value |
+| Enter | Select a control or activate the focused hotspot |
+| Space | Take an image |
+| Short RMB click | Open/leave Visuals |
+| Backspace | Leave Visuals first; otherwise return to Cinematic |
+| R | Reset the photo camera |
+| H | Hide/show UI; composition ratio bars remain |
+| I | Information |
+| Drag either panel's title bar | Move that panel |
+| Tab / Shift + Tab, with Hotspots On | Next / previous supported hotspot |
+| Click a hotspot | Open/close its supported panel |
+| Drag a front-wheel hotspot; Left/Right while it is focused | Steer supported wheels |
+| T, with Hotspots On | Open/close supported vehicle panels |
+
+Hotspots is the last Visuals row and starts Off for each Photo Lab visit. Click outside the panels or leave Visuals to use the camera/hotspots. Camera controls continue to respect their limits. Photo Lab changes to Animation and Rotation carry back to Cinematic only when those controls were changed there; other photo visuals remain temporary and do not change the main showroom or settings.ini.
+
+See [the complete Photo Lab control reference](install/PHOTO_LAB_CONTROLS.txt), including controller equivalents.
 
 ### Controller
 | Input | Action |
@@ -110,3 +138,7 @@ Asset-folder INIs are stored in `GT4Showroom/settings/`: `settings.ini`, `varian
 `prize-vanilla.ini` and `prize-addon.ini` overrides dealership purchase prices in whole US dollars. A section accepts the native model name or installed numeric model ID. Example: `[cheetah]` with `Prize=208,400`. Within each file, a matching numeric-ID section takes priority over a name section. Valid add-on-file overrides take priority over the vanilla file. The supplied add-on file is empty. Negative, malformed or overflowing amounts are ignored. Missing overrides use the existing native handling price, including add-on vehicles. Reopen the showroom after editing. Display, invoice and payment all use the selected vehicle's resolved price. Keyboard and Wang Cars free spawning remain free.
 
 The supplied 212 original-model entries are editable estimates in 1992-era US dollars, inspired by comparable real vehicles and period price anchors. Fictional hybrids, used classics, prototypes and special equipment do not have a single exact real-world retail price; their values are explicitly estimates. Installed replacements may use the original model name while depicting a different vehicle, so adjust their entries as appropriate.
+
+Photo Lab remembers its own FOV, zoom, roll, orbit, pan and ratio for the current inspection session. Returning to Cinematic restores Cinematic's own camera framing. Reopening Photo Lab restores the saved photo setup; a short RMB click only changes panel focus and does not orbit the camera.
+
+Roll rotates the complete Photo Lab scene, including the backdrop and floor. Photo camera changes remain separate from Cinematic.

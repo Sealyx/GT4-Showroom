@@ -1,4 +1,5 @@
 #pragma once
+#include "BackdropTransform.hpp"
 
 #include "PreviewOcclusion.hpp"
 #include "StudioLighting.hpp"
@@ -117,7 +118,7 @@ float4 main(float3 rgb : TEXCOORD0, float2 pixel : VPOS) : COLOR0
         }
 
         bool drawLookup(IDirect3DDevice9* device, float width, float height, float floorShift,
-                        const studioLighting::LightFrame& light, float opacity)
+                        const studioLighting::LightFrame& light, float opacity, BackdropTransform transform={})
         {
             if (!bind(device, true, light.mix, opacity)) { return false; }
             if (!prepareMaps(device)) {
@@ -148,11 +149,12 @@ float4 main(float3 rgb : TEXCOORD0, float2 pixel : VPOS) : COLOR0
             constexpr float u0 = .5f / mapWidth, u1 = 1.f - u0;
             constexpr float step = 1.f - 1.f / mapHeight;
             const float v0 = .5f / mapHeight - floorShift * step, v1 = v0 + step;
-            const Vertex vertices[]{
+            Vertex vertices[]{
                 {-.5f, -.5f, 1.f, 1.f, u0, v0, 0.f}, {width - .5f, -.5f, 1.f, 1.f, u1, v0, 0.f},
                 {-.5f, height - .5f, 1.f, 1.f, u0, v1, 0.f},
                 {width - .5f, height - .5f, 1.f, 1.f, u1, v1, 0.f}
             };
+            transform.apply(vertices,width,height,u0,v0,u1-u0,step);
             const bool drawn = SUCCEEDED(device->SetFVF(D3DFVF_XYZRHW | D3DFVF_TEX1 | D3DFVF_TEXCOORDSIZE3(0))) &&
                 SUCCEEDED(device->DrawPrimitiveUP(D3DPT_TRIANGLESTRIP, 2, vertices, sizeof(Vertex)));
             device->SetTexture(6, nullptr);

@@ -139,7 +139,7 @@ bool studioViewStudio(IDirect3DDevice9* d,
                   double now,
                   bool glaze = false,
                   float outputScaleX = 1,
-                  float outputScaleY = 1)
+                  float outputScaleY = 1, BackdropTransform transform={})
 {
     screen(d);
     studioViewSurfaceVertices.clear();
@@ -148,8 +148,9 @@ bool studioViewStudio(IDirect3DDevice9* d,
         const auto& v=studioView.settings;
         const uint32_t wall=v.wallColor>=0?studioViewSurfaceColor(v.wallColor):0x234EA8;
         const uint32_t floor=v.floorColor>=0?studioViewSurfaceColor(v.floorColor):0xA5BBDD;
-        float x=camera.w*.5f,y=camera.h*.7f,z=0,rhw=0;camera.project({0,0,0},x,y,z,rhw);
-        return prologueSky.drawVapor(d,camera.w,camera.h,float(studioView.backgroundElapsed(now)),wall,floor,x/camera.w,y/camera.h);
+        const auto backdropCamera=unrolledPhotoBackdropCamera(camera,transform.angle);
+        float x=camera.w*.5f,y=camera.h*.7f,z=0,rhw=0;backdropCamera.project({0,0,0},x,y,z,rhw);
+        return prologueSky.drawVapor(d,camera.w,camera.h,float(studioView.backgroundElapsed(now)),wall,floor,x/camera.w,y/camera.h,1.f,transform);
     }
     constexpr size_t gridIndexCount = 64 * 36 * 6;
     if (studioViewSurfaceIndices.empty()) {
@@ -506,10 +507,10 @@ bool studioViewRoom(IDirect3DDevice9* d,
                 float carSize,
                 const CinematicVehicleState* vehicle,
                 float rideHeight = 0,
-                bool clean = false)
+                bool clean = false, BackdropTransform transform={})
 {
     if (studioView.settings.scene == StudioViewScene::Custom) {
-        const bool drawn = studioViewStudio(d, camera, studioView, now);
+        const bool drawn = studioViewStudio(d,camera,studioView,now,false,1,1,transform);
         if (drawn && (studioView.settings.floorReflectionQuality()>0)) {
             shopMirror(d, car, camera, angle, paint, opacity, carSize, rideHeight, clean,
                        studioView.settings.floorReflectionQuality(), vehicle);
@@ -518,7 +519,7 @@ bool studioViewRoom(IDirect3DDevice9* d,
     }
     const bool fullResolutionRibbons = studioView.settings.scene == StudioViewScene::Ribbons && camera.h > 720.f;
     const auto backdrop = [&](const Camera& view, bool includeRibbons) {
-        return studioViewStudio(d, view, studioView, now) &&
+        return studioViewStudio(d,view,studioView,now,false,1,1,transform) &&
                ((fullResolutionRibbons && !includeRibbons) || studioViewPatterns(d, view, studioView, now, false)) &&
                studioViewPatterns(d, view, studioView, now, true);
     };

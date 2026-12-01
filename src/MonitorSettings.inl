@@ -550,8 +550,8 @@ inline void ContextMenu::monitorPoint(float px, float py, float w, float h)
     }
     const float scale = h / 720.f;
     if(settingsView==SettingsView::Cinematic) {
-        const auto f=monitorField(0,0,w,h);const float edge=f.h*1.2f;
-        typeSide=UIRect{f.x,f.y,edge,f.h}.contains(px,py)?-1:UIRect{f.x+f.w-edge,f.y,edge,f.h}.contains(px,py)?1:0;
+        const auto f=monitorField(0,0,w,h);
+        typeSide=stepArrowBounds(f,scale,-1).contains(px,py)?-1:stepArrowBounds(f,scale,1).contains(px,py)?1:0;
     }
     const auto boxes = monitorPanels(w, h);
     auto footer = [&](int level) {

@@ -1,4 +1,5 @@
 #pragma once
+#include "BackdropTransform.hpp"
 #include "PreviewOcclusion.hpp"
 #include "RegionalMaterialData.hpp"
 
@@ -56,7 +57,7 @@ public:
         for(auto*& texture:materialMaps){if(texture)texture->Release();texture=nullptr;}
         attempted.fill(false);
     }
-    bool draw(IDirect3DDevice9* device,float width,float height,int variant,float shift,float opacity,bool texture)
+    bool draw(IDirect3DDevice9* device,float width,float height,int variant,float shift,float opacity,bool texture,BackdropTransform transform={})
     {
         if(variant<0||variant>=9)return false;
         auto*& cachedShader=shaders[size_t(variant)];
@@ -1281,12 +1282,13 @@ float4 main(float2 uv:TEXCOORD0,float2 pixel:VPOS):COLOR0
         device->SetRenderState(D3DRS_SRCBLEND,D3DBLEND_SRCALPHA);device->SetRenderState(D3DRS_DESTBLEND,D3DBLEND_INVSRCALPHA);
         device->SetRenderState(D3DRS_ALPHATESTENABLE,FALSE);device->SetRenderState(D3DRS_CULLMODE,D3DCULL_NONE);
         struct V{float x,y,z,rhw,u,v;};
-        const V vertices[]{{-.5f,-.5f,1,1,0,0},{width-.5f,-.5f,1,1,1,0},{-.5f,height-.5f,1,1,0,1},{width-.5f,height-.5f,1,1,1,1}};
+        V vertices[]{{-.5f,-.5f,1,1,0,0},{width-.5f,-.5f,1,1,1,0},{-.5f,height-.5f,1,1,0,1},{width-.5f,height-.5f,1,1,1,1}};
+        transform.apply(vertices,width,height);
         const auto paint=[&](IDirect3DPixelShader9* selected){
             return SUCCEEDED(device->SetPixelShader(selected))&&SUCCEEDED(device->SetFVF(D3DFVF_XYZRHW|D3DFVF_TEX1))&&SUCCEEDED(device->DrawPrimitiveUP(D3DPT_TRIANGLESTRIP,2,vertices,sizeof(V)));
         };
         bool result=true;
-        if(!original||!selectedShader||!texture){
+        if(!original||!selectedShader||!texture||std::abs(transform.angle)>.000001f){
             result=paint(original?original:selectedShader);
         }else{
             DWORD priorEnabled=FALSE;RECT prior{};

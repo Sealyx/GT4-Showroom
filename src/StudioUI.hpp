@@ -25,6 +25,14 @@ namespace gt4
             return a >= x && b >= y && a < x + w && b < y + h;
         }
     };
+    inline UIRect stepArrowBounds(UIRect field, float scale, int direction)
+    {
+        const float edge = std::max(.6f, scale);
+        const float height = field.h - 2 * edge;
+        const float width = height * 1.27f;
+        return {direction < 0 ? field.x + edge : field.x + field.w - edge - width,
+                field.y + edge, width, height};
+    }
     inline uint64_t enabledCategories(uint64_t mask,int legacy,unsigned count) {
         const uint64_t all=(uint64_t(1)<<count)-1;
         return mask?mask&all:legacy==-1?all:legacy>=0?(uint64_t(1)<<legacy):0;
@@ -1133,9 +1141,31 @@ namespace gt4
         std::map<uint64_t, PresentationContext> contexts;
         bool countryPresentationPriority = false;
 
+        uint64_t visiblePresentationMask(bool countries) const
+        {
+            const auto mask = countries ? countryMask : classMask;
+            const int filter = countries ? countryFilter : classFilter;
+            const unsigned count = countries ? unsigned(countryCount) : unsigned(classCount);
+            const auto all = (uint64_t(1) << count) - 1;
+            if (!mask) return filter >= 0 ? uint64_t(1) << filter : filter == -1 ? 0 : all;
+            const auto visible = menu.categoryOptionBits(countries);
+            const auto selected = mask & (visible ? visible : all);
+            return selected == (visible ? visible : all) ? 0 : selected ? selected : all;
+        }
+
+        int singleCountryHeading() const
+        {
+            if (dealerBackground >= 0 || favoritesOnly) return -1;
+            const auto mask = visiblePresentationMask(true);
+            if (!mask || (mask & (mask - 1))) return -1;
+            for (int i = 1; i < int(countryCount); ++i)
+                if (mask == (uint64_t(1) << i) && countryRegistered[size_t(i)]) return i;
+            return -1;
+        }
+
         uint64_t presentationContext() const
         {
-            return favoritesOnly ? favoritesPresentationContext : dealerBackground >= 0 ? 0 : presentationContextKey(countryMask, countryFilter, classMask, classFilter);
+            return favoritesOnly ? favoritesPresentationContext : dealerBackground >= 0 ? 0 : presentationContextKey(visiblePresentationMask(true), -1, visiblePresentationMask(false), -1);
         }
 
         uint64_t fallbackPresentationContext() const
@@ -1285,7 +1315,7 @@ namespace gt4
             countryMask = 0;
         }
 
-        int endCountryShortcut()
+        int endCountryShortcut(int currentModel = -1)
         {
             if (!countryShortcut) {
                 return -1;
@@ -1295,7 +1325,7 @@ namespace gt4
             countryPresentationPriority = shortcutPresentationPriority;
             sortMode = shortcutOrder;
             countryShortcut = false;
-            return shortcutModel;
+            return currentModel >= 0 ? currentModel : shortcutModel;
         }
         bool dock = false;
 

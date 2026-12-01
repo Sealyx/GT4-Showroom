@@ -2257,7 +2257,7 @@ namespace gt4
         }
 
         void studio(IDirect3DDevice9* d, const Camera& cam, double seconds,
-                    std::array<float, studioBackgroundCount> backdrop = {1}, bool wallTexture = true, float opacity = 1.f)
+                    std::array<float, studioBackgroundCount> backdrop = {1}, bool wallTexture = true, float opacity = 1.f, BackdropTransform transform={})
         {
             pearlLavenderWeight=backdrop[PearlLavenderBackground]*(1.f-prologueStyle);
             studioLight = studioLighting::frame(seconds + 16.);
@@ -2268,7 +2268,7 @@ namespace gt4
             float x = 0, floorY = 0, z = 0, rhw = 0;
             const bool floorVisible = cam.project({0, 0, 0}, x, floorY, z, rhw);
             if(hotPursuitStyle>.999f) {
-                if(prologueSky.drawVapor(d,cam.w,cam.h,float(seconds),pursuitWall,pursuitFloor,x/cam.w,floorY/cam.h,opacity))return;
+                if(prologueSky.drawVapor(d,cam.w,cam.h,float(seconds),pursuitWall,pursuitFloor,x/cam.w,floorY/cam.h,opacity,transform))return;
             }
             const float floorShift = floorVisible ? std::clamp(floorY / cam.h - .56f, -.12f, .12f) : 0.f;
             const float nearDrift = float(std::fmod(seconds * .2057, 1.));
@@ -2277,7 +2277,7 @@ namespace gt4
             bool cloudLayer = prologueStyle > 0.f && prologueSky.available(d, nearDrift, farDrift, cloudEvolution);
             const float cloudOpacity = opacity * prologueStyle;
             const auto drawPrologue = [&] {
-                if (!prologueSky.draw(d, cam.w, cam.h, floorShift, cloudOpacity)) {
+                if (!prologueSky.draw(d, cam.w, cam.h, floorShift, cloudOpacity,transform)) {
                     return false;
                 }
                 triangles += 2;
@@ -2323,22 +2323,22 @@ namespace gt4
 
                     const float shift=index>=IndustrialGarageBackground && floorVisible?floorY/cam.h-.56f:floorShift;
                     const bool edited=alpha>0.f && wallTexture &&
-                        backgroundArtwork.draw(d,cam.w,cam.h,index,.56f+shift,alpha,frameSerial);
+                        backgroundArtwork.draw(d,cam.w,cam.h,index,.56f+shift,alpha,frameSerial,transform);
                     if (alpha > 0.f && (edited || studioSurfaces.draw(d, cam.w, cam.h, index - StaticBackground,
-                                                           shift, seconds, alpha, wallTexture, pearlBasis))) {
+                                                           shift, seconds, alpha, wallTexture, pearlBasis,transform))) {
                         triangles += 2;
                         ++drawCalls;
                     }
                 }
                 if (cloudLayer) { drawPrologue(); }
-                if(hotPursuitStyle>0)prologueSky.drawVapor(d,cam.w,cam.h,float(seconds),pursuitWall,pursuitFloor,x/cam.w,floorY/cam.h,opacity*hotPursuitStyle);
+                if(hotPursuitStyle>0)prologueSky.drawVapor(d,cam.w,cam.h,float(seconds),pursuitWall,pursuitFloor,x/cam.w,floorY/cam.h,opacity*hotPursuitStyle,transform);
             };
             if (baseOpacity <= .0001f) {
                 finishBackdrop();
                 return;
             }
             if (wallTexture && (prologueStyle == 0.f || cloudLayer) && backdrop[0] >= .9999f &&
-                studioGradient.drawLookup(d, cam.w, cam.h, floorShift, studioLight, baseOpacity)) {
+                studioGradient.drawLookup(d, cam.w, cam.h, floorShift, studioLight, baseOpacity,transform)) {
                 triangles += 2;
                 ++drawCalls;
                 finishBackdrop();
@@ -2372,20 +2372,21 @@ namespace gt4
             for (int row = 0; row <= rows; ++row) {
                 const float v = float(row) / rows;
                 for (int column = 0; column <= columns; ++column) {
-                    const float u = float(column) / columns;
+                    const float screenU = float(column) / columns;
+                    const auto uv=transform.map(screenU,v,cam.w,cam.h);const float u=uv[0],sampleV=uv[1];
                     std::array<float, 3> rgb{};
                     for (int style = 0; style < 3; ++style) {
                         if (backdrop[size_t(style)] <= 0) {
                             continue;
                         }
-                        const auto shade = studioLighting::backdrop(style, u, v - floorShift, studioLight,
+                        const auto shade = studioLighting::backdrop(style, u, sampleV - floorShift, studioLight,
                                                                     wallTexture);
                         for (size_t channel = 0; channel < rgb.size(); ++channel) {
                             rgb[channel] += shade[channel] * backdrop[size_t(style)];
                         }
                     }
                     if (prologueStyle > 0.f && !cloudLayer) {
-                        const auto sky = prologueBackdrop(u, v, float(std::fmod(seconds * .82, 256.)),
+                        const auto sky = prologueBackdrop(u, sampleV, float(std::fmod(seconds * .82, 256.)),
                                                          float(2.5 * std::sin(seconds * .22)));
                         for (size_t i = 0; i < rgb.size(); ++i) {
                             rgb[i] += (sky[i] - rgb[i]) * prologueStyle;
@@ -2393,7 +2394,7 @@ namespace gt4
                     }
                     const auto channel = [&](size_t index) { return std::clamp(rgb[index], 0.f, 255.f) / 255.f; };
                     vertices[row * stride + column] = {
-                        u * cam.w - .5f, v * cam.h - .5f, 1.f, 1.f, channel(0), channel(1), channel(2)};
+                        screenU * cam.w - .5f, v * cam.h - .5f, 1.f, 1.f, channel(0), channel(1), channel(2)};
                 }
             }
 
@@ -3327,12 +3328,14 @@ namespace gt4
                  true);
                 for(int i=0;i<photo.visualCount();++i) {
                     const auto b=photo.visualItem(W,H,i);
-                    const auto f=UIRect{b.x+b.w*.43f,b.y+3*scale,b.w*.54f,b.h-6*scale};
+                    const auto f=photo.visualField(W,H,i);
+                    rect(d,b.x,b.y,b.w,b.h,i%2?0xFFACACB1:0xFFB4B4B9);
                     text(d,s.photoVisualName(i),b.x+10*scale,b.y+4*scale,13.5f*scale,0xff111114,false,0,true);
                     monitorBevel(d,f,1,scale,false,false,false);
-                    const float edge=f.h*1.2f;
-                    monitorStepArrow(d,{f.x,f.y,edge,f.h},scale,photo.visuals && photo.row==i && photo.side<0,-1);
-                    monitorStepArrow(d,{f.x+f.w-edge,f.y,edge,f.h},scale,photo.visuals && photo.row==i && photo.side>0,1);
+                    const auto left=photo.visualArrow(W,H,i,-1),right=photo.visualArrow(W,H,i,1);
+                    const float edge=left.w;
+                    monitorStepArrow(d,left,scale,photo.visuals && photo.row==i && photo.side<0,-1);
+                    monitorStepArrow(d,right,scale,photo.visuals && photo.row==i && photo.side>0,1);
                     const auto value=s.photoVisualValue(i);
                     text(d,value,f.x+f.w*.5f,f.y+3*scale,fitted(value,13*scale,f.w-2*edge,true),0xff151519,true,0,true);
                 }
@@ -3430,9 +3433,10 @@ namespace gt4
                         }
                     } else if(level==0 && !single && rows[size_t(i)].action==StudioAction::StudioViewType) {
                         monitorBevel(d,field,alpha,scale,false,false,false);
-                        const float edge=field.h*1.2f;
-                        monitorStepArrow(d,{field.x,field.y,edge,field.h},scale,m.monitorFieldSelected(level,i)&&m.typeSide<0,-1,alpha);
-                        monitorStepArrow(d,{field.x+field.w-edge,field.y,edge,field.h},scale,m.monitorFieldSelected(level,i)&&m.typeSide>0,1,alpha);
+                        const auto left=stepArrowBounds(field,scale,-1),right=stepArrowBounds(field,scale,1);
+                        const float edge=left.w;
+                        monitorStepArrow(d,left,scale,m.monitorFieldSelected(level,i)&&m.typeSide<0,-1,alpha);
+                        monitorStepArrow(d,right,scale,m.monitorFieldSelected(level,i)&&m.typeSide>0,1,alpha);
                         text(d,value,field.x+field.w*.5f,field.y+3.4f*scale,fitted(value,13*scale,field.w-2*edge,true),color(0x151519,alpha),true,0,true);
                     } else {
                         monitorBevel(d,
@@ -3560,7 +3564,7 @@ namespace gt4
         Rect carHit;
         float lastIdentityHeaderOffset=0;
         Camera lastCarCamera{1280,720,5};
-        bool photoWasActive=false,inspectionWasVisible=false;
+        bool inspectionWasVisible=false;
         double returnAngleSelection=-1,returnAngleSession=-1;
         float returnAngleOffset=0;
         int vehicleWarningMaxScroll=0;
@@ -4347,7 +4351,7 @@ namespace gt4
                             updateStudioEnvironment(d, s.studioView, s.clock);
                         }
                         auto& view = s.studioView;
-                        if (!view.showroomCamera || (photoWasActive && !s.photo.active)) {
+                        if (!view.showroomCamera) {
                             const auto& c = lastCarCamera;
                             view.cameraSeed = {c.eye.x,c.eye.y,c.eye.z,c.forward.x,c.forward.y,c.forward.z,
                                 c.right.x,c.right.y,c.right.z,c.up.x,c.up.y,c.up.z,
@@ -4358,6 +4362,7 @@ namespace gt4
                         }
                         previewSize = view.seedSize;
                         mainCam = s.photo.active ? studioViewPhotoCamera(W,H,s.photo,s.studioView,s.clock) :
+                            s.photo.returning ? studioViewPhotoCamera(W,H,returningPhotoPose(s.photo,s.studioView,s.clock),s.studioView,s.clock) :
                             studioViewCamera(W,H,s.studioView,s.clock);
                         angle = s.studioView.seedAngle;
                     } else {
@@ -4365,6 +4370,8 @@ namespace gt4
                             mainCam=cinematicPhotoCamera(mainCam,s.photo.active?s.photo:returningPhotoPose(s.photo,s.studioView,s.clock));
                         }
                     }
+                    BackdropTransform photoBackdropTransform;
+                    if(s.photo.active || s.photo.returning){const auto pose=s.photo.active?s.photo:returningPhotoPose(s.photo,s.studioView,s.clock);photoBackdropTransform={pose.roll*pi/180.f,(mainCam.w*.5f+mainCam.offsetX)/mainCam.w,(mainCam.cy+mainCam.offsetY)/mainCam.h};}
                     if (!s.studioView.active || inheritedRoom) {
                         if (mainEnvironmentRequested != mainReflectionQuality) {
                             mainEnvironmentRequested = mainReflectionQuality;
@@ -4403,9 +4410,8 @@ namespace gt4
                                 backdropCamera.cy += (originalFloor - reframedFloor) * (1.f - s.ui.cinematic.mix);
                             }
                         }
-                        studio(d, backdropCamera, studioTime, s.backgroundBlend);
+                        studio(d,unrolledPhotoBackdropCamera(backdropCamera,photoBackdropTransform.angle),studioTime,s.backgroundBlend,true,1.f,photoBackdropTransform);
                     }
-                    photoWasActive=s.photo.active;
                     if(inspectionReturned) {
                         const float orbit=std::atan2(lastCarCamera.eye.x,-lastCarCamera.eye.y);
                         returnAngleOffset=std::remainder(lastCarAngle-orbit-angle,2*pi);
@@ -4449,7 +4455,7 @@ namespace gt4
                     const auto* vehicle = s.ui.cinematic.active ? &s.ui.vehicle : nullptr;
                     const float rideHeight = float(s.shop.confirmedRideHeight) * .025f;
                     if (inheritedRoom) {
-                        studio(d,browseBackdrop,studioTime,s.backgroundBlend);
+                        studio(d,browseBackdrop,studioTime,s.backgroundBlend,true,1.f,photoBackdropTransform);
                         if(s.renderFloorQuality()>0) shopMirror(d,*main,mainCam,angle,paint,materialOpacity,lastCarSize,rideHeight,s.shop.washed,s.renderFloorQuality(),vehicle);
                     } else if (s.studioView.active) {
                         studioViewRoom(d,
@@ -4463,7 +4469,7 @@ namespace gt4
                                    lastCarSize,
                                    vehicle,
                                    rideHeight,
-                                   s.shop.washed);
+                                   s.shop.washed,photoBackdropTransform);
                     }
                     if (!s.studioView.active && s.renderFloorQuality() > 0) {
                         shopMirror(d, *main, mainCam, angle, paint, materialOpacity, lastCarSize, rideHeight,
@@ -4981,7 +4987,16 @@ namespace gt4
                                  (std::floor(index/16.f)+1)/float((countryCount+15)/16));
                         }
                         if (!emptyFavorites) {
-                            label(d, e.category, 104 * scale, 19 * scale+dealerHeaderOffset, 26 * scale);
+                            const int countryHeading = s.ui.singleCountryHeading();
+                            if (countryHeading >= 0) {
+                                fontAtlas(d, shopSerifFont, shopSerifWidths, prizeNameAsset, 48, 80, L"Times New Roman");
+                                const auto heading = shopSerifFont ? TextStyle{shopSerifFont, shopSerifWidths, 48, 80, 1.f} : textStyle(true);
+                                const auto title = localization.countryShowroom(countryHeading, countryLabel(Country(countryHeading)));
+                                label(d, title, 104 * scale, 28 * scale + dealerHeaderOffset,
+                                      fitted(title, 34 * scale, W * .36f, heading), 1, false, 0, heading);
+                            } else {
+                                label(d, e.category, 104 * scale, 19 * scale+dealerHeaderOffset, 26 * scale);
+                            }
                         } else if (s.hasAvailableFavorites) {
                             if (s.ui.classFilter >= 0) {
                                 label(d, classNames[size_t(s.ui.classFilter)], 104 * scale, 19 * scale, 26 * scale);
@@ -4989,7 +5004,7 @@ namespace gt4
                                 label(d, countryLabel(Country(s.ui.countryFilter)), 104 * scale, 19 * scale, 26 * scale);
                             }
                         }
-                        if (!emptyFavorites && (s.ui.countryFilter >= 0 || s.ui.classFilter >= 0)) {
+                        if (!emptyFavorites && s.ui.singleCountryHeading() < 0 && (s.ui.countryFilter >= 0 || s.ui.classFilter >= 0)) {
                             label(d,
                                   (s.ui.countryFilter >= 0
                                            ? (s.ui.countryFilter == 0 ? "UNASSIGNED"
@@ -5062,6 +5077,8 @@ namespace gt4
                         cursor(d, s.pointerX * W, s.pointerY * H, scale * .85f, 1);
                     }
                 } else if (s.photo.active && reveal>0) {
+                    if(main && !s.photo.hidden && !s.photo.requested && s.hotspotsEnabled())
+                        drawHotspots(d,*main,s.ui.vehicle,s.carAlpha());
                     drawStudioViewPhoto(d, W, H, s);
                 }
                 if(s.purchase.active() && s.purchase.studioView()) drawPurchase(d,W,H,s,e,main);

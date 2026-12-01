@@ -1,4 +1,5 @@
 #pragma once
+#include "BackdropTransform.hpp"
 
 #include <cmath>
 #include "PreviewOcclusion.hpp"
@@ -105,7 +106,7 @@ namespace gt4
             device->SetSamplerState(slot, D3DSAMP_SRGBTEXTURE, FALSE);
         }
 
-        static bool quad(IDirect3DDevice9* device, float width, float height, float opacity)
+        static bool quad(IDirect3DDevice9* device, float width, float height, float opacity, BackdropTransform transform={})
         {
             device->SetRenderState(D3DRS_ZENABLE, FALSE);
             device->SetRenderState(D3DRS_ZWRITEENABLE, FALSE);
@@ -115,11 +116,12 @@ namespace gt4
             device->SetRenderState(D3DRS_ALPHATESTENABLE, FALSE);
             device->SetRenderState(D3DRS_CULLMODE, D3DCULL_NONE);
             struct Vertex { float x, y, z, rhw, u, v; };
-            const Vertex vertices[]{
+            Vertex vertices[]{
                 {-.5f, -.5f, 1.f, 1.f, 0.f, 0.f}, {width - .5f, -.5f, 1.f, 1.f, 1.f, 0.f},
                 {-.5f, height - .5f, 1.f, 1.f, 0.f, 1.f},
                 {width - .5f, height - .5f, 1.f, 1.f, 1.f, 1.f}
             };
+            transform.apply(vertices,width,height);
             return SUCCEEDED(device->SetFVF(D3DFVF_XYZRHW | D3DFVF_TEX1)) &&
                 SUCCEEDED(device->DrawPrimitiveUP(D3DPT_TRIANGLESTRIP, 2, vertices, sizeof(Vertex)));
         }
@@ -307,7 +309,7 @@ float4 studioPass(float2 uv : TEXCOORD0, float2 pixel : VPOS) : COLOR0
             return cloudSurface && renderLayer(device, phase, drift, evolution);
         }
 
-        bool drawVapor(IDirect3DDevice9* device,float width,float height,float time,uint32_t wall,uint32_t floor,float poolX,float poolY,float opacity=1.f)
+        bool drawVapor(IDirect3DDevice9* device,float width,float height,float time,uint32_t wall,uint32_t floor,float poolX,float poolY,float opacity=1.f,BackdropTransform transform={})
         {
             if(!available(device,0,0,time*.001f))return false;
             const float options[]{-2,time,opacity,0};
@@ -316,17 +318,17 @@ float4 studioPass(float2 uv : TEXCOORD0, float2 pixel : VPOS) : COLOR0
             const float pool[]{poolX,poolY,.45f,.085f};device->SetPixelShaderConstantF(3,pool,1);
             device->SetTexture(5,volume);sampleLinear(device,5,D3DTADDRESS_WRAP);
             device->SetPixelShaderConstantF(0,options,1);device->SetPixelShaderConstantF(1,a.data(),1);device->SetPixelShaderConstantF(2,b.data(),1);
-            const bool ok=SUCCEEDED(device->SetPixelShader(studio))&&quad(device,width,height,opacity);
+            const bool ok=SUCCEEDED(device->SetPixelShader(studio))&&quad(device,width,height,opacity,transform);
             device->SetTexture(5,nullptr);device->SetPixelShader(nullptr);return ok;
         }
 
-        bool draw(IDirect3DDevice9* device, float width, float height, float floorShift, float opacity)
+        bool draw(IDirect3DDevice9* device, float width, float height, float floorShift, float opacity, BackdropTransform transform={})
         {
             const float settings[]{0.f, 0.f, opacity, floorShift};
             device->SetTexture(6, cloudLayer);
             sampleLinear(device, 6, D3DTADDRESS_CLAMP);
             const bool drawn = SUCCEEDED(device->SetPixelShaderConstantF(0, settings, 1)) &&
-                SUCCEEDED(device->SetPixelShader(studio)) && quad(device, width, height, opacity);
+                SUCCEEDED(device->SetPixelShader(studio)) && quad(device, width, height, opacity,transform);
             device->SetTexture(6, nullptr);
             device->SetPixelShader(nullptr);
             return drawn;

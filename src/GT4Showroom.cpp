@@ -366,7 +366,7 @@ namespace gt4
         state.variantSession=state.variantRestore=state.variantDirty=false;
         state.variantChoices.clear();
         if (state.ui.countryShortcut) {
-            const int model = state.ui.endCountryShortcut();
+            const int model = state.ui.endCountryShortcut(state.selected < entries.size() ? entries[state.selected].id : -1);
             studioConfig.sort = menuSort(state.ui.sortMode);
             rebuildCatalogueView(model);
         }

@@ -1,4 +1,5 @@
 #pragma once
+#include "BackdropTransform.hpp"
 
 #include "PreviewOcclusion.hpp"
 #include "RegionalSurfaces.hpp"
@@ -210,9 +211,9 @@ float4 main(float2 uv:TEXCOORD0,float2 pixel:VPOS):COLOR0
         }
 
         bool draw(IDirect3DDevice9* device, float width, float height, int style, float floorShift,
-                  double seconds, float opacity, bool wallTexture, const float* pearlBasis=nullptr)
+                  double seconds, float opacity, bool wallTexture, const float* pearlBasis=nullptr, BackdropTransform transform={})
         {
-            if (style >= 4 && style != 13) { return regional.draw(device,width,height,style-4,floorShift,opacity,wallTexture); }
+            if (style >= 4 && style != 13) { return regional.draw(device,width,height,style-4,floorShift,opacity,wallTexture,transform); }
             if (!available(device)) { return false; }
             const float values[]{float(style), floorShift, .026f * float(std::sin(seconds * .19)), opacity,
                                  height, width / height, wallTexture ? 1.f : 0.f, 0.f};
@@ -226,10 +227,11 @@ float4 main(float2 uv:TEXCOORD0,float2 pixel:VPOS):COLOR0
             device->SetRenderState(D3DRS_ALPHATESTENABLE, FALSE);
             device->SetRenderState(D3DRS_CULLMODE, D3DCULL_NONE);
             struct Vertex { float x, y, z, rhw, u, v; };
-            const Vertex vertices[]{
+            Vertex vertices[]{
                 {-.5f, -.5f, 1, 1, 0, 0}, {width - .5f, -.5f, 1, 1, 1, 0},
                 {-.5f, height - .5f, 1, 1, 0, 1}, {width - .5f, height - .5f, 1, 1, 1, 1}
             };
+            transform.apply(vertices,width,height);
             const bool drawn = SUCCEEDED(device->SetPixelShader(shader)) &&
                 SUCCEEDED(device->SetFVF(D3DFVF_XYZRHW | D3DFVF_TEX1)) &&
                 SUCCEEDED(device->DrawPrimitiveUP(D3DPT_TRIANGLESTRIP, 2, vertices, sizeof(Vertex)));

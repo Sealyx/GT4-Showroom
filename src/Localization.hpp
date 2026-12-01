@@ -102,6 +102,39 @@ namespace gt4
         std::unordered_set<std::string> protectedNames;
         std::vector<std::string> fragments;
         int selected = 0;
+        std::array<std::unordered_map<int, std::string>, 7> countryShowrooms;
+
+        std::string countryShowroom(int country, const std::string& fallback) const
+        {
+            const auto& pack = countryShowrooms[size_t(selected)];
+            const auto found = pack.find(country);
+            if (found != pack.end() && found->second != "Empty" && found->second != "Kosong") return found->second;
+            const auto english = countryShowrooms[0].find(country);
+            if (english != countryShowrooms[0].end() && english->second != "Empty") return english->second;
+            return fallback + " Showroom";
+        }
+
+        void loadCountryShowrooms(const std::filesystem::path& root)
+        {
+            countryShowrooms = {};
+            for (size_t i = 0; i < folders.size(); ++i) {
+                std::ifstream input(root / folders[i] / "subtitles.fxt", std::ios::binary);
+                std::string line;
+                while (std::getline(input, line)) {
+                    if (line.compare(0, 3, "\xEF\xBB\xBF") == 0) line.erase(0, 3);
+                    if (!line.empty() && line.back() == '\r') line.pop_back();
+                    const auto split = line.find_first_of(" \t");
+                    if (split == std::string::npos || line.compare(0, 7, "CNTSHOW") != 0) continue;
+                    const auto number = line.substr(7, split - 7);
+                    if (number.empty() || number.size() > 2 || number.find_first_not_of("0123456789") != std::string::npos) continue;
+                    const int id = std::stoi(number);
+                    const auto first = line.find_first_not_of(" \t", split);
+                    if (id < 1 || id > 48 || first == std::string::npos) continue;
+                    const auto value = line.substr(first);
+                    if (validLanguageText(value)) countryShowrooms[i][id] = value;
+                }
+            }
+        }
 
         Localization()
         {
@@ -133,7 +166,7 @@ namespace gt4
             size_t bytes = 0, files = 0;
             for (const auto &entry : std::filesystem::directory_iterator(folder, error))
             {
-                if (error || !entry.is_regular_file(error) || entry.path().extension() != L".fxt")
+                if (error || !entry.is_regular_file(error) || entry.path().extension() != L".fxt" || entry.path().filename() == L"subtitles.fxt" || entry.path().filename() == L"countries.fxt")
                 {
                     continue;
                 }
@@ -207,6 +240,7 @@ namespace gt4
 
         void load(const std::filesystem::path &root)
         {
+            loadCountryShowrooms(root);
             cache.clear();
             fragments.clear();
             packs = {};

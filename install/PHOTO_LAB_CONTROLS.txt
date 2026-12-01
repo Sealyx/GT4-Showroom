@@ -1,0 +1,58 @@
+GT4 SHOWROOM - PHOTO LAB CONTROLS
+
+KEYBOARD AND MOUSE
+RMB drag: orbit/look
+Shift + RMB drag: pan relative to the screen
+W/A/S/D: pan camera up/left/down/right relative to its current view
+Mouse wheel: zoom
+Main-keyboard + / -: increase/decrease FOV
+Q/E: roll left/right
+Arrow keys: navigate panel rows and adjust values
+Enter: select/activate
+Space: take image
+Short RMB click: open/leave Visuals
+Backspace: leave Visuals; otherwise return to Cinematic
+R: reset camera
+H: hide/show UI; composition ratio bars remain
+I: information
+Drag a panel title bar: move that panel
+
+HOTSPOTS (enable the last Visuals row; Off by default)
+Tab / Shift+Tab: next/previous supported hotspot
+Enter: activate focused hotspot
+Left click hotspot: open/close its supported panel
+Drag a front-wheel hotspot: steer supported wheels
+Left/Right while a wheel hotspot is focused: steer
+T: open/close supported panels
+Click outside the panels or leave Visuals to interact with camera/hotspots
+Only supported vehicle components appear; existing vehicle-type restrictions apply
+
+CONTROLLER (native mapped labels; GInput required)
+Right stick: look
+Select + right stick: pan
+L2/R2: zoom
+D-pad: navigate/adjust controls
+Cross: select/activate; highlight Take Image then Cross to capture
+Circle: leave Visuals; otherwise return to Cinematic
+Short Select press: open/leave Visuals
+Triangle: reset camera
+L3: hide/show UI
+Square + Triangle: information
+Square + right stick: move the main Photo Lab panel
+L1/R1: roll when Hotspots is Off; cycle hotspots when On
+L1+R1: open/close supported panels when Hotspots is On
+Left/Right with a focused wheel hotspot: steer
+Keyboard/mouse remain available for FOV, ratio, presets and dragging either panel
+
+STATE ON RETURN
+Explicit changes to Animation and Rotation in Photo Lab carry back to Cinematic
+Background, colors, lighting, shadows, reflections and photo camera changes remain temporary
+Photo Lab does not write these changes into the main showroom settings.ini
+Hotspots is independent from Cinematic and starts Off on each new visit
+
+Verification: compiled/native input fixtures and renderer preview; physical controller
+and GTA behavior remain separate in-game checks
+
+Photo Lab remembers its own FOV, zoom, roll, orbit, pan and ratio for the current inspection session. Returning to Cinematic restores Cinematic's own camera framing. Reopening Photo Lab restores the saved photo setup; a short RMB click only changes panel focus and does not orbit the camera.
+
+Roll rotates the complete Photo Lab scene, including the backdrop and floor. Photo camera changes remain separate from Cinematic.

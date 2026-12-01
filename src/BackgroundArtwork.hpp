@@ -1,4 +1,5 @@
 #pragma once
+#include "BackdropTransform.hpp"
 #include "BackgroundArtworkData.hpp"
 #include "VehicleLogos.hpp"
 #include <fstream>
@@ -112,7 +113,7 @@ public:
     ~BackgroundArtwork(){reset();}
     void reset() {if(pending.valid()){pending.wait();try{(void)pending.get();}catch(...){}}for(auto& slot:cache){if(slot.texture)slot.texture->Release();slot={};}records.clear();indexed=false;}
     void setPath(const std::filesystem::path& next){if(path!=next){reset();path=next;}}
-    bool draw(IDirect3DDevice9* device,float w,float h,int preset,float ground,float opacity,uint64_t frame) {
+    bool draw(IDirect3DDevice9* device,float w,float h,int preset,float ground,float opacity,uint64_t frame,BackdropTransform transform={}) {
         if(preset<2 || preset>=17 || opacity<=0)return false;
         auto* image=texture(device,preset,frame);if(!image)return false;
         IDirect3DStateBlock9* state=nullptr;
@@ -142,7 +143,14 @@ public:
         for(auto sampler:{D3DSAMP_ADDRESSU,D3DSAMP_ADDRESSV})device->SetSamplerState(0,sampler,D3DTADDRESS_CLAMP);
         for(auto sampler:{D3DSAMP_MINFILTER,D3DSAMP_MAGFILTER,D3DSAMP_MIPFILTER})device->SetSamplerState(0,sampler,D3DTEXF_LINEAR);
         device->SetFVF(D3DFVF_XYZRHW|D3DFVF_DIFFUSE|D3DFVF_TEX1);
-        const bool drawn=SUCCEEDED(device->DrawPrimitiveUP(D3DPT_TRIANGLESTRIP,4,vertices,sizeof(Vertex)));
+        bool drawn=false;
+        if(std::abs(transform.angle)<.000001f)drawn=SUCCEEDED(device->DrawPrimitiveUP(D3DPT_TRIANGLESTRIP,4,vertices,sizeof(Vertex)));
+        else {
+            std::vector<Vertex> grid;grid.reserve(32*32*6);
+            const auto point=[&](int x,int y){const float u=x/32.f,v=y/32.f;const auto uv=transform.map(u,v,w,h);const float sourceV=uv[1]<seam?uv[1]*.56f/seam:.56f+(uv[1]-seam)*.44f/(1-seam);return Vertex{u*w-.5f,v*h-.5f,1,1,tint,uv[0],sourceV};};
+            for(int y=0;y<32;++y)for(int x=0;x<32;++x){const auto a=point(x,y),b=point(x+1,y),c=point(x,y+1),d=point(x+1,y+1);grid.insert(grid.end(),{a,b,c,b,d,c});}
+            drawn=SUCCEEDED(device->DrawPrimitiveUP(D3DPT_TRIANGLELIST,UINT(grid.size()/3),grid.data(),sizeof(Vertex)));
+        }
         const bool restored=SUCCEEDED(state->Apply());state->Release();return drawn&&restored;
     }
 };

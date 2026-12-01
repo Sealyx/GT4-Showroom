@@ -24,16 +24,26 @@ namespace gt4
 
     struct StudioViewPhoto : PhotoCameraState
     {
-        bool active = false, hidden = false, requested = false;
+        bool active = false, hidden = false, requested = false, hotspots = false;
         bool dragging = false, movingPanel = false, studioViewContext = false;
         static constexpr int settingCount = 5, saveRow = 5, loadRow = 6, captureRow = 7, backRow = 8, rowCount = 9;
         bool visuals = false, settingsPressed = false;
         float settingsTravel = 0;
+        bool updateSettingsGesture(bool pressed, bool held, float dx, float dy, float stickX, float stickY) {
+            if(pressed && held){settingsPressed=true;settingsTravel=0;}
+            if(held && settingsPressed && !pressed)settingsTravel+=std::abs(dx)+std::abs(dy)+10.f*(std::abs(stickX)+std::abs(stickY));
+            const bool tap=(pressed && !held)||(!held && settingsPressed && settingsTravel<3.f);
+            if(!held)settingsPressed=false;
+            return tap;
+        }
+        bool mouseLookDragging(bool held) const {return held && settingsPressed && settingsTravel>=3.f;}
+
         int background = 0, style = 0;
         CinematicStudio originalStudioView, returnStudioView;
         CinematicView originalCinematic;
         int floorQuality=-1, vehicleQuality=-1, shadowChoice=-1;
-        bool returning=false;
+        bool returning=false, animationEdited=false, rotationEdited=false, mouseReturnFence=false;
+        void releaseReturnMouse(bool left, bool right) {if(!left && !right)mouseReturnFence=false;}
         double returnBegan=-1, originalBegan=-1;
         float returnAlpha(double now) const { return returning ? CinematicStudio::ease(float((now-returnBegan)/.3)) : 1.f; }
         float visualX=.65f, visualY=.06f;
@@ -43,12 +53,20 @@ namespace gt4
             return {std::clamp(w*visualX,0.f,std::max(0.f,w-width)),
                     std::clamp(h*visualY,0.f,std::max(0.f,h*.907f-height)),width,height};
         }
-        std::vector<int> visualRows{9,0,5,6,7,8};
-        int visualCount() const { return studioViewContext ? int(visualRows.size()) : 7; }
+        std::vector<int> visualRows{9,0,5,6,7,8,10};
+        int visualCount() const { return studioViewContext ? int(visualRows.size()) : 8; }
         UIRect visualItem(float w,float h,int index) const {
             const auto box=visualPanel(w,h);
             const float scale=uiScale(w,h);
             return {box.x+2*scale,box.y+(22+28*index)*scale,box.w-4*scale,28*scale};
+        }
+        UIRect visualField(float w, float h, int index) const {
+            const auto box = visualPanel(w,h), item = visualItem(w,h,index);
+            const float scale = uiScale(w,h);
+            return {box.x + box.w*.43f, item.y + 3*scale, box.w*.54f, 22*scale};
+        }
+        UIRect visualArrow(float w, float h, int index, int direction) const {
+            return stepArrowBounds(visualField(w,h,index), uiScale(w,h), direction);
         }
         int row = captureRow, side = 1, preset = 0;
         std::array<PhotoCameraState, 3> presets;
@@ -71,7 +89,7 @@ namespace gt4
 
         void beginView(bool studioView, double now, bool resume)
         {
-            rememberCamera();
+            if(active)rememberCamera();
             const auto saved = cameras;
             const auto retainedPresets = presets;
             const int retainedSlot = preset;
@@ -313,14 +331,7 @@ namespace gt4
 
         UIRect arrow(float width, float height, int index, int direction) const
         {
-            const auto value = field(width, height, index);
-            const float edge = std::max(.6f, uiScale(width, height));
-            const float arrowHeight = value.h - 2 * edge;
-            const float arrowWidth = arrowHeight * 1.27f;
-            return {direction < 0 ? value.x + edge : value.x + value.w - edge - arrowWidth,
-                    value.y + edge,
-                    arrowWidth,
-                    arrowHeight};
+            return stepArrowBounds(field(width, height, index), uiScale(width, height), direction);
         }
 
         UIRect pointerTarget(float width, float height) const
@@ -360,6 +371,8 @@ namespace gt4
                 "R-STICK Look    SELECT + R-STICK Pan    L2/R2 Zoom    L1/R1 Roll",
                 "SELECT Settings    SQUARE+TRIANGLE Info    L3 Hide UI    TRIANGLE Reset    SQUARE + R-STICK Move Panel"};
             const auto page = size_t(std::fmod(std::max(0., now - began) / 3., 3.));
+            if(hotspots && controller && page==1)return "R-STICK Look    SELECT + R-STICK Pan    L2/R2 Zoom";
+            if(hotspots && page==2)return controller?"L1/R1 Hotspot    CROSS Activate    L1+R1 Explode":"TAB Hotspot    RETURN Activate    T Explode";
             return controller ? gamepad[page] : keyboard[page];
         }
 

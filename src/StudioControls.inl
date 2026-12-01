@@ -571,6 +571,7 @@ void interaction(const PadActions& pad, float W, float H, double dt, uint64_t ti
     }
     const bool lDown = game::at<uint8_t>(rawMouse) != 0 || key(VK_LBUTTON),
                rDown = game::at<uint8_t>(rawMouse + 1) != 0 || key(VK_RBUTTON);
+    state.photo.releaseReturnMouse(lDown,rDown);
     state.cursorPressed = lDown;
     state.pointerMove(dx * mouseSensitivity, dy * mouseSensitivity, W, H);
     const bool click = mouseLeft.poll(lDown, tick), context = mouseRight.poll(rDown || pad.view || key(VK_APPS), tick);
@@ -803,10 +804,7 @@ void interaction(const PadActions& pad, float W, float H, double dt, uint64_t ti
             state.ui.controllerUsed = false;
         }
         const bool heldSettings=rDown || pad.view;
-        if(context && heldSettings) { photo.settingsPressed=true; photo.settingsTravel=0; }
-        if(heldSettings && photo.settingsPressed) photo.settingsTravel+=std::abs(dx)+std::abs(dy)+10.f*(std::abs(pad.orbitX)+std::abs(pad.orbitY));
-        const bool settingsTap=(context && !heldSettings) || (!heldSettings && photo.settingsPressed && photo.settingsTravel<3.f);
-        if(!heldSettings) photo.settingsPressed=false;
+        const bool settingsTap=photo.updateSettingsGesture(context,heldSettings,dx,dy,pad.orbitX,pad.orbitY);
         if (photo.requested || state.clock < photo.flashBegan + .35) {
             photo.dragging = photo.movingPanel = false;
             return;
@@ -858,6 +856,7 @@ void interaction(const PadActions& pad, float W, float H, double dt, uint64_t ti
             blockActions();
             return;
         }
+        if(state.hotspotsEnabled() && (previousHotspot || nextHotspot || (click && !photo.panel(W,H).contains(px,py) && !tools.contains(px,py))))photo.visuals=false;
         if (photo.visuals && !photo.hidden) {
             const int count=photo.visualCount();
             if(upPress || downPress) {photo.row=(photo.row+int(downPress)-int(upPress)+count)%count;photo.side=1;}
@@ -869,11 +868,8 @@ void interaction(const PadActions& pad, float W, float H, double dt, uint64_t ti
                     const auto b=photo.visualItem(W,H,i);
                     if(!b.contains(state.pointerX*W,state.pointerY*H))continue;
                     photo.row=i;
-                    const float scale=StudioViewPhoto::uiScale(W,H);
-                    const UIRect field{b.x+b.w*.43f,b.y+3*scale,b.w*.54f,b.h-6*scale};
-                    const float edge=field.h*1.2f;
-                    if(UIRect{field.x,field.y,edge,field.h}.contains(px,py))photo.side=-1;
-                    else if(UIRect{field.x+field.w-edge,field.y,edge,field.h}.contains(px,py))photo.side=1;
+                    if(photo.visualArrow(W,H,i,-1).contains(px,py))photo.side=-1;
+                    else if(photo.visualArrow(W,H,i,1).contains(px,py))photo.side=1;
                     if(click && photo.side){selected=true;direction=photo.side;}
                     break;
                 }
@@ -882,6 +878,29 @@ void interaction(const PadActions& pad, float W, float H, double dt, uint64_t ti
             if(selected || direction) { state.cue=Cue::Slider; blockActions(); }
             return;
         }
+        auto& vehicle=state.ui.vehicle;
+        const Mesh* photoMesh=entries.empty()?nullptr:lookup(entries[state.selected].id);
+        const bool photoHotspots=!photo.hidden && photoMesh && state.hotspotsEnabled() && photoMesh->cinematic.any();
+        const bool overPhotoPanel=photo.panel(W,H).contains(px,py)||photo.visualPanel(W,H).contains(px,py);
+        if(!lDown || !photoHotspots)vehicle.endWheelDrag();
+        if(photoHotspots && (previousHotspot || nextHotspot)) {
+            const auto points=renderer.hotspots(*photoMesh,vehicle);
+            vehicle.focus=points.cycle(vehicle.focus,previousHotspot?-1:1);
+            for(size_t i=0;i<points.count;++i)if(points.items[i].component==vehicle.focus){state.pointerX=points.items[i].x/W;state.pointerY=points.items[i].y/H;}
+            state.ui.dock=false;state.ui.pointerMoved=state.clock;state.cue=Cue::Move;return;
+        }
+        if(photoHotspots && togglePanels){vehicle.togglePanels(photoMesh->cinematic);return;}
+        if(photoHotspots && click && !overPhotoPanel) {
+            const int hit=renderer.hitHotspot(*photoMesh,vehicle,px,py);
+            if(hit>=0){vehicle.focus=hit;if(hit>=6)vehicle.beginWheelDrag(hit,photoMesh->cinematic,px);else vehicle.activate(hit,photoMesh->cinematic);state.ui.dock=false;return;}
+        }
+        if(photoHotspots && vehicle.wheelDrag>=0){vehicle.dragWheel(px,W);state.ui.dock=false;return;}
+        if(photoHotspots && vehicle.focus>=6 && !overPhotoPanel) {
+            const float steering=(key(VK_RIGHT)||pad.right?1.f:0.f)-(key(VK_LEFT)||pad.left?1.f:0.f)+pad.orbitX;
+            if(steering){vehicle.steer(steering,dt);state.ui.dock=false;return;}
+        }
+        if(photoHotspots && vehicle.focus>=0 && accept && !overPhotoPanel){vehicle.activate(vehicle.focus,photoMesh->cinematic);blockActions();return;}
+        if(overPhotoPanel && (click || upPress || downPress || leftPress || rightPress))vehicle.focus=-1;
         if (photoReset.poll(key('R') || pad.favorites, tick)) {
             state.resetPhotoCamera();
             state.cue = Cue::Accept;
@@ -915,19 +934,19 @@ void interaction(const PadActions& pad, float W, float H, double dt, uint64_t ti
             }
         }
         const bool pan = key(VK_SHIFT) || pad.view;
-        const float lookX = (rDown ? dx * .003f : 0.f) + (panelChord ? 0.f : pad.orbitX * seconds * 1.5f);
-        const float lookY = (rDown ? dy * .003f : 0.f) + (panelChord ? 0.f : pad.orbitY * seconds);
+        const bool photoLookDrag=photo.mouseLookDragging(rDown);
+        const float lookX = (photoLookDrag ? dx * .003f : 0.f) + (panelChord ? 0.f : pad.orbitX * seconds * 1.5f);
+        const float lookY = (photoLookDrag ? dy * .003f : 0.f) + (panelChord ? 0.f : pad.orbitY * seconds);
         if (pan) {
-            photo.panX = std::clamp(photo.panX - lookX * 3, -8.f, 8.f);
-            photo.panZ = std::clamp(photo.panZ + lookY * 3, -3.f, 8.f);
+            panPhotoCamera(photo,renderer.lastCarCamera,-lookX*3,lookY*3);
         } else {
             photo.yaw = std::remainder(photo.yaw + lookX, 2 * pi);
             photo.pitch = std::clamp(photo.pitch + lookY, -.3f, 1.3f);
         }
-        photo.panX = std::clamp(photo.panX + (float(key('D')) - float(key('A'))) * seconds * 2, -8.f, 8.f);
-        photo.panZ = std::clamp(photo.panZ + (float(key('W')) - float(key('S'))) * seconds * 2, -3.f, 8.f);
+        panPhotoCamera(photo,renderer.lastCarCamera,(float(key('D'))-float(key('A')))*seconds*2,
+                       (float(key('W'))-float(key('S')))*seconds*2);
         photo.roll = std::remainder(
-            photo.roll + (float(key('E') || pad.nextHotspot) - float(key('Q') || pad.previousHotspot)) * seconds * 30,
+            photo.roll + (float(key('E') || (!photoHotspots && pad.nextHotspot)) - float(key('Q') || (!photoHotspots && pad.previousHotspot))) * seconds * 30,
             360.f);
         photo.fov =
             std::clamp(photo.fov + (float(key(VK_OEM_MINUS)) - float(key(VK_OEM_PLUS))) * seconds * 25, 15.f, 100.f);
@@ -1362,14 +1381,14 @@ void interaction(const PadActions& pad, float W, float H, double dt, uint64_t ti
             return;
         }
         if (studioView.active) {
-            if (click && !hotspotClicked && mesh && renderer.hitCar(*mesh, state.pointerX * W, state.pointerY * H)) {
+            if (click && !state.photo.mouseReturnFence && !hotspotClicked && mesh && renderer.hitCar(*mesh, state.pointerX * W, state.pointerY * H)) {
                 studioView.toggle(state.clock);
             }
-            if ((lDown && !hotspotClicked) || rDown) {
+            if (!state.photo.mouseReturnFence && ((lDown && !hotspotClicked) || rDown)) {
                 studioView.orbit(dx * .007f, dy * .004f, state.clock);
             }
         } else {
-            if (click && !hotspotClicked && mesh && renderer.hitCar(*mesh, state.pointerX * W, state.pointerY * H)) {
+            if (click && !state.photo.mouseReturnFence && !hotspotClicked && mesh && renderer.hitCar(*mesh, state.pointerX * W, state.pointerY * H)) {
                 c.toggle(state.clock);
                 c.grabbed = true;
                 c.dragged = false;
@@ -1449,7 +1468,7 @@ void interaction(const PadActions& pad, float W, float H, double dt, uint64_t ti
             blockActions();
             return;
         }
-        if (click && classIndex(entry.classId) == 5 &&
+        if (click && state.ui.singleCountryHeading() < 0 && classIndex(entry.classId) == 5 &&
             UIRect{104 * scale, (19+renderer.lastIdentityHeaderOffset/scale) * scale, 170 * scale, 34 * scale}.contains(x, y)) {
             if (state.clock - state.classClick <= .35) {
                 state.heavyUntil = state.clock + 10;
@@ -1461,7 +1480,7 @@ void interaction(const PadActions& pad, float W, float H, double dt, uint64_t ti
             return;
         }
         if (goBack && state.ui.countryShortcut) {
-            const int model = state.ui.endCountryShortcut();
+            const int model = state.ui.endCountryShortcut(entry.id);
             studioConfig.sort = menuSort(state.ui.sortMode);
             rebuildCatalogueView(model);
             refreshSelected();
