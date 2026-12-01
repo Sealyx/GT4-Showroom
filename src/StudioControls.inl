@@ -671,9 +671,10 @@ void interaction(const PadActions& pad, float W, float H, double dt, uint64_t ti
             }
         }
         if(wheel){picker.firstRow=std::clamp(picker.firstRow+(game::at<uint8_t>(rawMouse+3)?-1:1),0,picker.maxRow(picker.matches().size()));picker.editing=false;state.cue=Cue::Move;}
+        const bool countryWasEditing=picker.editing;
         const auto input=countrySearchInput.poll([](int vk){return key(vk);},tick,picker.query,picker.editing,80);
         if(input==SearchAction::Cancel){closePicker();return;}
-        if(input==SearchAction::Submit){picker.editing=false;blockActions();}
+        if(input==SearchAction::Submit&&countryWasEditing){picker.editing=false;blockActions();}
         if(!lDown){picker.dragging=picker.scrolling=false;}
         if(moved){
             const UIRect cancel{box.x+box.w*.5f-70*scale,box.y+box.h-34*scale,140*scale,22*scale};
@@ -689,7 +690,7 @@ void interaction(const PadActions& pad, float W, float H, double dt, uint64_t ti
         }
         if(picker.dragging&&lDown){picker.x=(px-picker.dragX)/W;picker.y=(py-picker.dragY)/H;}
         if(picker.scrolling&&lDown){auto track=picker.scrollTrack(W,H);picker.firstRow=std::clamp(int(std::lround((py-track.y)/track.h*picker.maxRow(picker.matches().size()))),0,picker.maxRow(picker.matches().size()));}
-        if(accept&&!picker.editing&&!picker.dragging&&!picker.scrolling&&input!=SearchAction::Submit){
+        if(picker.gridAccept(accept,input==SearchAction::Submit,countryWasEditing)){
             if(picker.cancelHot){closePicker();return;}
             auto list=picker.matches();if(!list.empty())confirmPickerCountry(list[size_t(picker.selected)]);
         }

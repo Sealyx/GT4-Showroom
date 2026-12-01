@@ -6,7 +6,7 @@ bool assignPickerCountry(int country) {
     for(auto& vehicle:catalog)vehicle.country=countryConfig.resolve(vehicle);
     for(auto& vehicle:entries)vehicle.country=countryConfig.resolve(vehicle);
     std::array<int,countryCount> counts{};for(const auto& vehicle:catalog)if(allowedHere(vehicle))++counts[size_t(vehicle.country)];state.ui.menu.setCountries(counts);
-    state.countryPicker.open=false;state.ui.keyboard.open=false;state.cue=Cue::Accept;blockActions();return true;
+    state.countryPicker.open=false;state.ui.keyboard.open=false;state.cue=Cue::None;blockActions();return true;
 }
 void openCountryPicker() {
     loadCountryRegistry(std::filesystem::path(base)/L"GT4Showroom/languages");updateCountryIni(ini);

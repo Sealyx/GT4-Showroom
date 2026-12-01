@@ -11,6 +11,7 @@ struct CountryPicker {
     void beginConfirmation(int country,double now){confirmReturn.blockUntilRelease();confirm=country;confirmChoice=1;confirmYes=false;confirmMotion={now};}
     bool dismissConfirmation(bool yes,double now){if(confirm<0 || confirmMotion.leaving>=0)return false;confirmYes=yes;confirmMotion.dismiss(now);return true;}
     int finishConfirmation(double now){if(confirm<0 || !confirmMotion.finished(now))return -2;const int result=confirmYes?confirm:-1;confirm=-1;return result;}
+    bool gridAccept(bool accept,bool submitted,bool wasEditing) const {return !editing&&!dragging&&!scrolling&&!(wasEditing&&submitted)&&(accept||submitted);}
     int previous=-1;
     float x=.15f,y=.12f,dragX=0,dragY=0;
     int selected=0,firstRow=0;std::string query,lastQuery;
