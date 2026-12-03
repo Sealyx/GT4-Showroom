@@ -120,8 +120,12 @@ void drawSearchNotice(IDirect3DDevice9* device, float width, float height, const
                         : height * .735f - 84 * scale;
     const UIRect box{(width - boxWidth) * .5f, y + (1 - entry - leave) * 14 * scale,
                      boxWidth, 64 * scale};
-    messageWindow(device, box, "Search", scale, alpha);
-    if (model.searchResultId >= 0) {
+    const bool funds=model.searchNotice=="Insufficient funds to purchase this vehicle.";
+    messageWindow(device, box, funds?"Purchase":"Search", scale, alpha);
+    if(funds){
+        text(device,model.searchNotice,box.x+box.w*.5f,box.y+37*scale,
+             fitted(model.searchNotice,14.5f*scale,box.w-24*scale,true),color(0x08080C,alpha),true,0,true);
+    } else if (model.searchResultId >= 0) {
         const auto field = messageRow(device, box, 0, "Model Found", "", scale, alpha);
         const std::string id = "ID: " + std::to_string(model.searchResultId);
         const float idWidth = textWidth(id, 14.5f * scale, true);

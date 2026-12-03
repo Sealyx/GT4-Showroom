@@ -230,6 +230,7 @@ inline std::string ContextMenu::monitorValue(int level, int index) const
         if(branch==MenuBranch::Sort)return "Settings";
         if(branch==MenuBranch::SortId)return order==5?"Ascending":order==6?"Descending":"Not Set";
         if(branch==MenuBranch::SortName)return order==0||order==2?"Ascending":order==1?"Descending":"Not Set";
+        if(branch==MenuBranch::SortPrice)return order==8?"Ascending":order==9?"Descending":"Not Set";
         if(branch==MenuBranch::SortTopSpeed)return order==7?"Ascending":order==3?"Descending":"Not Set";
         if(branch==MenuBranch::Countries)return categorySummary(countryMask,countryFilter,unsigned(countryCount),"All Countries",categoryOptionBits(true));
         if(branch==MenuBranch::Classes)return categorySummary(classMask,classFilter,unsigned(classCount),"All Classes",categoryOptionBits(false));

@@ -37,6 +37,13 @@ namespace gt4
         const uint64_t all=(uint64_t(1)<<count)-1;
         return mask?mask&all:legacy==-1?all:legacy>=0?(uint64_t(1)<<legacy):0;
     }
+    inline void chooseCategory(uint64_t& mask,int& legacy,unsigned count,int choice) {
+        if(choice<0){mask=0;legacy=-1;return;}
+        mask=enabledCategories(mask,legacy,count);
+        if(unsigned(choice)<count)mask^=uint64_t(1)<<choice;
+        legacy=mask?-1:-2;
+        if(mask==((uint64_t(1)<<count)-1)){mask=0;legacy=-1;}
+    }
     inline std::string categorySummary(uint64_t mask,int legacy,unsigned count,const char* allLabel,uint64_t visible=~uint64_t(0)) {
         visible&=(uint64_t(1)<<count)-1;auto bits=enabledCategories(mask,legacy,count)&visible;unsigned total=0;for(auto v=visible;v;v&=v-1)++total;unsigned enabled=0;
         for(;bits;bits&=bits-1)++enabled;
@@ -186,7 +193,7 @@ namespace gt4
     enum class MenuBranch
     {
         None,
-        Sort, SortId, SortName, SortTopSpeed,
+        Sort, SortId, SortName, SortTopSpeed, SortPrice,
         Countries,
         Classes,
         Shadows,
@@ -390,8 +397,8 @@ namespace gt4
         void setCountries(const std::array<int, countryCount>& c)
         {
             const int focused =
-                thirdBranch() == MenuBranch::Countries && countryRow >= 0 && size_t(countryRow) < available.size()
-                    ? available[size_t(countryRow)]
+                thirdBranch() == MenuBranch::Countries
+                    ? (countryRow > 0 && size_t(countryRow-1) < available.size() ? available[size_t(countryRow-1)] : -1)
                     : countryFilter;
             counts = c;
             available = {};
@@ -410,7 +417,7 @@ namespace gt4
             });
             if (thirdBranch() == MenuBranch::Countries) {
                 const auto i = std::find(available.begin(), available.end(), focused);
-                countryRow = i == available.end() ? 0 : int(i - available.begin());
+                countryRow = i == available.end() ? 0 : int(i - available.begin())+1;
             }
         }
 
@@ -420,8 +427,8 @@ namespace gt4
                 return;
             }
             const int focused =
-                thirdBranch() == MenuBranch::Classes && countryRow >= 0 && size_t(countryRow) < classes.size()
-                    ? classes[size_t(countryRow)]
+                thirdBranch() == MenuBranch::Classes
+                    ? (countryRow > 0 && size_t(countryRow-1) < classes.size() ? classes[size_t(countryRow-1)] : -1)
                     : classFilter;
             classCounts = c;
             classes = {};
@@ -436,7 +443,7 @@ namespace gt4
             });
             if (thirdBranch() == MenuBranch::Classes) {
                 const auto i = std::find(classes.begin(), classes.end(), focused);
-                countryRow = i == classes.end() ? 0 : int(i - classes.begin());
+                countryRow = i == classes.end() ? 0 : int(i - classes.begin())+1;
             }
         }
 
@@ -614,10 +621,14 @@ namespace gt4
                     return {{"Auto", StudioAction::UnitFormat, 0, MenuBranch::None, unitFormat == 0},
                             {"Metric", StudioAction::UnitFormat, 1, MenuBranch::None, unitFormat == 1},
                             {"Imperial", StudioAction::UnitFormat, 2, MenuBranch::None, unitFormat == 2}};
-                case MenuBranch::Sort:
-                    return {{"Model ID",StudioAction::None,-1,MenuBranch::SortId},
+                case MenuBranch::Sort: {
+                    std::vector<MenuItem> rows{{"Model ID",StudioAction::None,-1,MenuBranch::SortId},
                             {"Model Name",StudioAction::None,-1,MenuBranch::SortName},
                             {"Top Speed",StudioAction::None,-1,MenuBranch::SortTopSpeed}};
+                    if(dealershipContext)rows.push_back({"Price",StudioAction::None,-1,MenuBranch::SortPrice});
+                    return rows;
+                }
+                case MenuBranch::SortPrice:return {{"Ascending",StudioAction::SortModelId,8,MenuBranch::None,order==8},{"Descending",StudioAction::SortModelId,9,MenuBranch::None,order==9}};
                 case MenuBranch::SortId:return {{"Ascending",StudioAction::SortModelId,5,MenuBranch::None,order==5},{"Descending",StudioAction::SortModelId,6,MenuBranch::None,order==6}};
                 case MenuBranch::SortName:return {{"Ascending",StudioAction::SortAscending,0,MenuBranch::None,order==0||order==2},{"Descending",StudioAction::SortDescending,1,MenuBranch::None,order==1}};
                 case MenuBranch::SortTopSpeed:return {{"Ascending",StudioAction::SortSpeed,7,MenuBranch::None,order==7},{"Descending",StudioAction::SortSpeed,3,MenuBranch::None,order==3}};
@@ -625,7 +636,8 @@ namespace gt4
                     return {{"Class", StudioAction::None, -1, MenuBranch::Classes, classFilter >= 0 || classMask != 0},
                             {"Countries", StudioAction::None, -1, MenuBranch::Countries, countryFilter >= 0 || countryMask != 0}};
                 case MenuBranch::Countries: {
-                    std::vector<MenuItem> r;
+                    const auto visible=categoryOptionBits(true);
+                    std::vector<MenuItem> r{{"All Countries",StudioAction::FilterCountry,-1,MenuBranch::None,(enabledCategories(countryMask,countryFilter,unsigned(countryCount))&visible)==visible}};
                     for (int c : available) {
                         std::string label = c < 0 ? "All Countries" : c == 0 ? "Unassigned" : countryLabel(Country(c));
                         if (c >= 0) {
@@ -636,7 +648,8 @@ namespace gt4
                     return r;
                 }
                 case MenuBranch::Classes: {
-                    std::vector<MenuItem> r;
+                    const auto visible=categoryOptionBits(false);
+                    std::vector<MenuItem> r{{"All Classes",StudioAction::FilterClass,-1,MenuBranch::None,(enabledCategories(classMask,classFilter,unsigned(classCount))&visible)==visible}};
                     for (int c : classes) {
                         std::string label = c < 0 ? "All Classes" : classNames[size_t(c)];
                         if (c >= 0) {
@@ -1126,6 +1139,7 @@ namespace gt4
         ControllerKeyboard keyboard;
         ViewTransition transition;
         bool favoritesOnly = false, controllerUsed = false, footerHidden = false;
+        int dealershipSortMode=-1;
         int sortMode = 5, countryFilter = -1, classFilter = -1;
         uint64_t countryMask = 0, classMask = 0;
         std::wstring menuDealerRaw;
@@ -1345,6 +1359,7 @@ namespace gt4
             result.backgroundSelection = backgroundSelection;
             result.backgroundOverridden = backgroundOverridden;
             result.showroomStyle = showroomStyle;
+            result.dealershipSortMode=dealershipSortMode;
             result.sortMode = sortMode;
             result.countryFilter = countryFilter;
             result.classFilter = classFilter;
@@ -1372,6 +1387,7 @@ namespace gt4
             backgroundSelection = preferences.backgroundSelection;
             backgroundOverridden = preferences.backgroundOverridden;
             showroomStyle = preferences.showroomStyle==2&&!preferences.hotPursuitUnlocked?0:preferences.showroomStyle;
+            dealershipSortMode=preferences.dealershipSortMode;
             sortMode = preferences.sortMode==4?5:preferences.sortMode==2?0:preferences.sortMode;
             countryFilter = preferences.countryFilter;
             classFilter = preferences.classFilter;

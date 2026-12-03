@@ -10,7 +10,8 @@ namespace gt4
         Name,
         Class,
         TopSpeed,
-        Country
+        Country,
+        Price
     };
 
     struct SortSettings
@@ -31,7 +32,10 @@ namespace gt4
     {
         std::stable_sort(cars.begin(), cars.end(), [&](const Entry& a, const Entry& b) {
             int result = 0;
-            if (order.by == SortBy::TopSpeed) {
+            if(order.by==SortBy::Price){
+                const bool av=a.price>=0,bv=b.price>=0;if(av!=bv)return av;
+                if(av)result=a.price<b.price?-1:a.price>b.price?1:0;
+            } else if (order.by == SortBy::TopSpeed) {
                 const bool av = std::isfinite(a.topSpeed) && a.topSpeed >= 0,
                            bv = std::isfinite(b.topSpeed) && b.topSpeed >= 0;
                 if (av != bv) {

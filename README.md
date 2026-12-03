@@ -142,3 +142,25 @@ The supplied 212 original-model entries are editable estimates in 1992-era US do
 Photo Lab remembers its own FOV, zoom, roll, orbit, pan and ratio for the current inspection session. Returning to Cinematic restores Cinematic's own camera framing. Reopening Photo Lab restores the saved photo setup; a short RMB click only changes panel focus and does not orbit the camera.
 
 Roll rotates the complete Photo Lab scene, including the backdrop and floor. Photo camera changes remain separate from Cinematic.
+
+Category dropdowns begin with an All Classes or All Countries checkbox and a separator. Select it to enable every category at once; individual options remain limited to populated classes and registered countries with vehicles.
+
+Keyboard and dealership exits fade showroom music out over approximately half a second. The closing sound plays independently of the scene fade so its tail remains uninterrupted.
+
+Thumbnail capture continues when a full private selected preview remains cached after native model streaming unloads it. Cold captures and full-resolution upgrades retain selected-model priority. Native livery captures and customization discovery request unloaded models before using native vehicle data.
+
+Monster trucks use wider framing. BF Injection, Bandito, Kart and RC Bandit use the compact utility framing envelope.
+
+Two-door passenger cars use a slightly wider browsing fit, identified from captured front-door geometry without rear doors. Cargo, van, monster and open utility framing profiles remain separate.
+
+Keyboard showroom spawning is available during missions. Dealership markers block mission access with an explanatory notification; wanted-level and story gates still apply.
+
+Pickups, registered vans, tall people carriers and campers use wider browsing framing based on body dimensions, roof proportions and vehicle metadata. This includes Sadler and does not depend on a model-name list.
+
+Dealership Sort by includes Price ascending/descending and saves its independent DealershipSortMode in settings/settings.ini. Missing prices sort last. Keyboard order is retained separately.
+
+The Variants stage shows its Michroma instruction below the vehicle, without an upper heading or dealership price. Insufficient vehicle funds prevent continuing to Colors, show a Purchase notice without replacing footer controls and use the standard error cue. Existing customization budget failures use the same error cue.
+
+Photo Lab entry/return invalidates reflection captures so temporary environments cannot remain cached when animation is frozen. All Countries and All Classes indicators remain independently selected until an option in their respective group is deselected.
+
+Bunger uses a wider body framing envelope so its thin antenna and short novelty body do not produce an excessively close browsing fit.

@@ -6,6 +6,10 @@
 
 namespace gt4
 {
+    inline bool selectedPreviewNeedsNative(bool resident,bool cached,unsigned textureLimit,bool dirty) {
+        return !resident && (!cached || textureLimit!=0 || dirty);
+    }
+
     inline float adaptivePreviewSpan(float actualSpan, bool compact)
     {
         if (!std::isfinite(actualSpan) || actualSpan <= .01f) {

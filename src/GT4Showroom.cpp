@@ -309,6 +309,7 @@ namespace gt4
         state.allowRealBig = gallery == Gallery::Main || gallery == Gallery::Wang;
         state.ui.menu.categoriesEnabled = gallery != Gallery::Grotti;
         state.ui.menu.dealershipContext=gallery!=Gallery::Main;
+        if(gallery!=Gallery::Main && state.ui.dealershipSortMode>=0)state.ui.sortMode=state.ui.dealershipSortMode;
         state.ui.dealershipLogo=readDealershipLogoSetting();
         state.ui.dealerBackground = gallery == Gallery::Main ? -1 : galleryBackground(ini.c_str(), gallery);
         state.ui.showroomStyle = galleryStyle(ini.c_str(), gallery, mainStyleChoice);
@@ -444,6 +445,7 @@ namespace gt4
             state.allowRealBig = gallery == Gallery::Main || gallery == Gallery::Wang;
             state.ui.menu.categoriesEnabled = gallery != Gallery::Grotti;
         state.ui.menu.dealershipContext=gallery!=Gallery::Main;
+        if(gallery!=Gallery::Main && state.ui.dealershipSortMode>=0)state.ui.sortMode=state.ui.dealershipSortMode;
         state.ui.dealershipLogo=readDealershipLogoSetting();
             state.ui.showroomStyle = galleryStyle(ini.c_str(), gallery, mainStyleChoice);
         if(state.ui.showroomStyle==2&&!state.ui.hotPursuitUnlocked)state.ui.showroomStyle=0;
@@ -909,7 +911,9 @@ namespace gt4
             }
         }
         const auto tick = GetTickCount64();
-        const bool selectedPending = !gta::modelReady(want.front());
+        const auto selectedCached=cache.find(want.front());
+        const bool selectedPending=selectedPreviewNeedsNative(gta::modelReady(want.front()),selectedCached!=cache.end(),
+            selectedCached!=cache.end()?selectedCached->second.mesh->textureLimit:0,dirtyExtraModel==want.front());
         bool extracted = false;
         for (int id : want) {
             if (selectedPending && id != want.front()) {
@@ -1150,6 +1154,7 @@ namespace gt4
         state.allowRealBig = gallery == Gallery::Main || gallery == Gallery::Wang;
         state.ui.menu.categoriesEnabled = gallery != Gallery::Grotti;
         state.ui.menu.dealershipContext=gallery!=Gallery::Main;
+        if(gallery!=Gallery::Main && state.ui.dealershipSortMode>=0)state.ui.sortMode=state.ui.dealershipSortMode;
         state.ui.dealershipLogo=readDealershipLogoSetting();
         state.ui.dealerBackground = gallery == Gallery::Main ? -1 : galleryBackground(ini.c_str(), gallery);
         state.ui.showroomStyle = galleryStyle(ini.c_str(), gallery, mainStyleChoice);
@@ -1437,7 +1442,8 @@ namespace gt4
             if (!blocked) {
                 if (state.open) {
                     state.exit();
-                    if(state.cue==Cue::Back) { audio.cue(Cue::Back, gallery==Gallery::Main);state.cue=Cue::None; }
+                    if(state.fade.action==CloseAction::Exit)audio.fadeOutBed();
+                    if(state.cue==Cue::Back) { audio.cue(Cue::Back,true);state.cue=Cue::None; }
                 } else {
                     openIntent.request(tick);
                 }
@@ -1630,13 +1636,13 @@ namespace gt4
                                 } else if (!allowedHere(spawnEntryModel)) {
                                     error = "Spawn unavailable for this model";
                                 } else if (!payment.reserve(wallet,vehiclePrice,due)) {
-                                    error = dealershipPurchase ? "Insufficient funds to purchase this vehicle and selected work"
+                                    error = dealershipPurchase ? "Insufficient funds to purchase this vehicle."
                                                                : "Insufficient funds for selected TransFender work";
                                 }
                                 if (error.empty() &&
                                     (spawned = game::spawn(spawnEntryModel, state.paint, error, clearance, claimingPrize,
                                         gallery == Gallery::Main ? nullptr : dealerShopVisited ? &galleries[int(gallery)].shopSpawn : &galleries[int(gallery)].spawn,
-                                        gallery == Gallery::Wang ? (dealerShopVisited ? 1.5708f : pi) : galleries[int(gallery)].heading))) {
+                                        gallery == Gallery::Wang ? (dealerShopVisited ? 1.5708f : pi) : galleries[int(gallery)].heading, gallery != Gallery::Main))) {
                                     bool installedParts = !customized;
                                     const bool prepared = game::finalizeVehicleAppearance(
                                         spawned, spawnEntryModel, state.paint,
@@ -1745,7 +1751,9 @@ namespace gt4
                                     }
                                     state.recovered();
                                     blockActions();
-                                    state.status = error;
+                                    if(error=="Insufficient funds to purchase this vehicle."){
+                                        state.status.clear();state.searchFailed=false;state.searchResultId=-1;state.searchNotice=error;state.searchUntil=state.clock+2.8;
+                                    }else state.status = error;
                                     log(error.c_str());
                                     if (claimingPrize && game::player()) {
                                         char gateDetails[128]{};
@@ -1761,12 +1769,13 @@ namespace gt4
                         }
                     }
                     if (arrivalTime >= 0 || state.clock - state.opened < MenuFade::entryDuration) state.cue = Cue::None;
+                    if(state.fade.action==CloseAction::Exit)audio.fadeOutBed();
                     if (state.cue != Cue::None) {
                         if ((state.cue != Cue::Move && state.cue != Cue::Slider) || moveCue.allow(tick)) {
                             if (state.cue == Cue::WashSpin) {
                                 audio.cue(Cue::Accept);
                             }
-                            audio.cue(state.cue, gallery==Gallery::Main && state.fade.action==CloseAction::Exit);
+                            audio.cue(state.cue,state.fade.action==CloseAction::Exit);
                         }
                         state.cue = Cue::None;
                     }
@@ -2345,6 +2354,7 @@ namespace gt4
         state.allowRealBig = gallery == Gallery::Main || gallery == Gallery::Wang;
         state.ui.menu.categoriesEnabled = gallery != Gallery::Grotti;
         state.ui.menu.dealershipContext=gallery!=Gallery::Main;
+        if(gallery!=Gallery::Main && state.ui.dealershipSortMode>=0)state.ui.sortMode=state.ui.dealershipSortMode;
         state.ui.dealershipLogo=readDealershipLogoSetting();
         state.ui.dealerBackground = gallery == Gallery::Main ? -1 : galleryBackground(ini.c_str(), gallery);
         state.ui.showroomStyle = galleryStyle(ini.c_str(), gallery, mainStyleChoice);

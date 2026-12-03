@@ -137,7 +137,7 @@ void saveCataloguePreferences()
     if(gallery==Gallery::Main){saveStudioPreferences();return;}
     const auto path=std::filesystem::path(base)/L"GT4Showroom/settings/settings.ini";
     auto saved=mainPreferences;loadStudioPreferences(path,saved);
-    saved.sortMode=state.ui.sortMode;saved.countryMask=state.ui.countryMask;saved.classMask=state.ui.classMask;saved.countryFilter=state.ui.countryFilter;saved.classFilter=state.ui.classFilter;saved.countryPresentationPriority=state.ui.countryPresentationPriority;
+    saved.dealershipSortMode=state.ui.sortMode;state.ui.dealershipSortMode=state.ui.sortMode;if(state.ui.sortMode<8)saved.sortMode=state.ui.sortMode;saved.countryMask=state.ui.countryMask;saved.classMask=state.ui.classMask;saved.countryFilter=state.ui.countryFilter;saved.classFilter=state.ui.classFilter;saved.countryPresentationPriority=state.ui.countryPresentationPriority;
     if(saveStudioPreferences(path,saved))mainPreferences=saved;
 }
 
@@ -264,10 +264,7 @@ void requestStudioAction(StudioAction action)
         auto& legacy = country ? ui.countryFilter : ui.classFilter;
         const int choice = ui.menu.choice;
         const unsigned total=country?unsigned(countryCount):unsigned(classCount);
-        mask=enabledCategories(mask,legacy,total);
-        if(choice>=0 && unsigned(choice)<total)mask^=uint64_t(1)<<choice;
-        legacy=mask? -1:-2;
-        if(mask==((uint64_t(1)<<total)-1)){mask=0;legacy=-1;}
+        chooseCategory(mask,legacy,total,choice);
         ui.syncMenuPresentation();
         // filters update the catalogue in place; the picker remains open for the next tick
         rebuildCatalogueView();

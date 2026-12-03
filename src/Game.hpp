@@ -800,7 +800,7 @@ namespace gt4::game
     };
 
     inline void* spawn(const Entry& e, size_t choice, std::string& error, float clearance = 2.6f,
-                       bool claimingReward = false, const V3* fixedPosition = nullptr, float fixedHeading = 0)
+                       bool claimingReward = false, const V3* fixedPosition = nullptr, float fixedHeading = 0, bool restrictMission = true)
     {
         void* p = player();
         if (!vehicleInfo(gta::modelInfo(e.id))) {
@@ -818,7 +818,7 @@ namespace gt4::game
             error = "Go outdoors before spawning";
             return nullptr;
         }
-        if (mission()) {
+        if (restrictMission && mission()) {
             error = "Leave the active mission before spawning";
             return nullptr;
         }

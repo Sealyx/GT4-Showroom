@@ -243,6 +243,7 @@ namespace gt4::nativeStudio
         }
 
     public:
+        void invalidate(){complete=false;lastUpdate=-1;}
         explicit EnvironmentMap(bool cleanup = true)
             : cleanupOnDestruction(cleanup)
         {

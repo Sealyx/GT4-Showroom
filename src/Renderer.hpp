@@ -1322,6 +1322,7 @@ namespace gt4
         double cpuMs = 0;
         float lightPhase = 0, cursorFeedback = 0;
         bool studioEnvironmentAvailable = true;
+        unsigned reflectionContext=~0u;
         int mainReflectionQuality = 3;
         int mainEnvironmentRequested = -1;
         unsigned mainEnvironmentResolution = 0;
@@ -3485,8 +3486,12 @@ namespace gt4
                         break;
                     }
                     const auto& item = options[size_t(i)];
-                    const bool multi = level == 2 && item.value >= 0 &&
+                    const bool multi = level == 2 &&
                         (item.action == StudioAction::FilterCountry || item.action == StudioAction::FilterClass);
+                    if(multi && item.value<0){
+                        rect(d,row.x+9*scale,row.y+row.h-1.5f*scale,row.w-18*scale,.7f*scale,color(0x8B8C92,a));
+                        rect(d,row.x+9*scale,row.y+row.h-.8f*scale,row.w-18*scale,.7f*scale,color(0xFAFAFA,a));
+                    }
                     if (multi) {
                         const float side = 13 * scale;
                         const float x = row.x + row.w - 23 * scale;
@@ -4182,8 +4187,12 @@ namespace gt4
                         float boost=standardFit+(std::max(standardFit,uprightFit)-standardFit)*utilityBody;
                         boost+=(std::min(boost,compactFit)-boost)*compactUtility;
                         boost+=(std::min(boost,compactFit)-boost)*lightweight*ease((bodyLength-2.45f)/.15f);
-                        if (monsterProfile && e.kind != 1) {
-                            boost = std::min(W*.69f/bodyScreenWidth,H*.57f/bodyScreenHeight);
+                        const bool openCompact=e.id==424 || e.id==568 || e.id==571 || e.id==441 ||
+                            e.modelKey==modelNameKey("bfinject") || e.modelKey==modelNameKey("bandit") || e.modelKey==modelNameKey("bandito") ||
+                            e.modelKey==modelNameKey("rcbandit") || e.modelKey==modelNameKey("kart");
+                        if(openCompact)boost=compactFit;
+                        if (monsterProfile) {
+                            boost = std::min(W*.62f/bodyScreenWidth,H*.52f/bodyScreenHeight);
                         }
 
                         // Thin protrusions may use more of the top margin once the main body
@@ -4249,16 +4258,28 @@ namespace gt4
                             mediumBody * ease((bodyHeight-1.55f)/.10f) * (1.f-ease((bodyHeight-2.20f)/.18f)) * enclosedRoof : 0.f;
                         const float suvAdjustment=approvedPolice || monsterProfile ?1.f:(1.f-.06f*suvMix)*(1.f-.06f*fourDoorSUV);
                         boost*=suvAdjustment;
-                        if(e.kind==0 && e.vanBody && !monsterProfile && roofCoverage>.5f)boost*=.94f;
+                        if(e.kind==0 && e.vanBody && !monsterProfile && roofCoverage>.5f)boost*=.86f;
                         const bool narrowUtility=bodyLength>3.8f&&bodyLength<5.3f&&bodyWidth<2.18f&&bodyHeight>1.75f&&bodyHeight<2.3f;
                         const bool tallMPV=roofCoverage>.65f&&bodyHeight/bodyWidth>1.05f;
                         const bool raisedPickup=framingClass==4&&roofCoverage>.58f&&roofCoverage<.65f;
                         if(e.kind==0&&!e.vanBody&&!monsterProfile&&narrowUtility&&(tallMPV||raisedPickup))boost*=.95f;
+                        const bool frontDoors=main->cinematic.parts[size_t(CinematicComponent::FrontLeftDoor)].present ||
+                                              main->cinematic.parts[size_t(CinematicComponent::FrontRightDoor)].present;
+                        if(e.kind==0 && frontDoors && !rearDoors && !cargoCategory && !e.vanBody && !monsterProfile && !openCompact)
+                            boost*=.95f;
+                        const bool pickupBody=framingClass==4 && frontDoors && roofCoverage<.65f && bodyLength>3.8f && bodyHeight<2.6f;
+                        const bool peopleCarrier=roofCoverage>.70f && bodyHeight>1.65f && bodyLength>3.8f && bodyLength<5.8f;
+                        const bool camperBody=framingClass==4 && bodyLength>5.3f && bodyHeight>2.4f;
+                        if(e.kind==0 && !e.vanBody && !monsterProfile && (pickupBody || camperBody || peopleCarrier))boost*=.90f;
                         if (framing->thinUpperAccessory) {
                             const float shortCabin=1.f-ease((bodyHeight-2.15f)/.30f);
                             const float tallCabin=ease((bodyHeight-3.0f)/.60f) * ease((bodyWidth/bodyLength-.33f)/.06f);
                             boost*=1.f-.06f*shortCabin-.13f*tallCabin;
                         }
+                        if(e.modelKey==modelNameKey("bunger"))boost=std::min(W*.49f/bodyScreenWidth,H*.39f/bodyScreenHeight);
+                        if(e.modelKey==modelNameKey("hotknife"))boost=std::min(W*.55f/bodyScreenWidth,H*.48f/bodyScreenHeight);
+                        for(const char* name:{"kart","landstal","patriot","baggage","tractor","burrito","newsvan"})
+                            if(e.modelKey==modelNameKey(name)){boost*=.94f;break;}
                         mainCam.focal *= 1.f+(std::max(.2f,boost)-1.f)*browseMix;
                     }
                     if (protectedBike && !s.studioView.active && !s.photo.active && !s.enthusia) {
@@ -4344,6 +4365,8 @@ namespace gt4
                         mainCam.right = unit(cross(mainCam.forward, {0, 0, 1}));
                         mainCam.up = cross(mainCam.right, mainCam.forward);
                     }
+                    const unsigned earlyContext=unsigned(s.photo.active)|(unsigned(s.photo.returning)<<1)|(unsigned(s.studioView.active)<<2)|(unsigned(inheritedRoom)<<3);
+                    if(reflectionContext!=earlyContext){reflectionContext=earlyContext;mainEnvironment.invalidate();studioEnvironment.invalidate();mainEnvironmentUnavailable=false;studioEnvironmentAvailable=true;}
                     if (s.studioView.active) {
                         lightPhase = lastShadowPhase = s.renderStudioViewLightPhase();
                         if (!inheritedRoom && s.renderVehicleQuality()>0 && (main->paintMask || customStudio)) {
@@ -4732,34 +4755,8 @@ namespace gt4
                         }
                         const float variantGroupAlpha=s.variantArrows.alpha(s.clock);
                         const float variantGroupRise=s.variantArrowRise()*scale;
-                        float variantHeadingShift=0;
-                        if(main){
-                            const auto upper=previewFramingHigh(e,*main);
-                            const float radius=.5f*std::hypot(main->high.x-main->low.x,main->high.y-main->low.y);
-                            const float bodyHeight=upper.z-main->low.z;
-                            float roof=H;
-                            for(float side:{-1.f,1.f}){
-                                float x,y,z,w;
-                                if(variantLabelCamera.project({0,side*radius*variantLabelSize,bodyHeight*variantLabelSize},x,y,z,w))roof=std::min(roof,y);
-                            }
-                            const float groupBottom=H*(s.showDealerPrices?.1938889f:.17f)+24.f*scale;
-                            variantHeadingShift=std::clamp(groupBottom+20.f*scale-roof,0.f,H*.09f);
-                        }
-
-                        const auto& variantDisplay=s.variantSession?e:s.variantPresentation;
-                        if(variantGroupAlpha>.001f){
-                            label(d,"Select the vehicle's variant",W*.5f,H*(s.showDealerPrices?.1083333f:.17f)+variantGroupRise-variantHeadingShift,24*scale,variantGroupAlpha,true,0,infoStyle(d));
-                            if(s.showDealerPrices && variantDisplay.price>=0){
-                                const auto price=shopMoney(variantDisplay.price);
-                                const float textSize=33.5f*scale,coinSize=32.f*scale;
-                                const float start=(W-textWidth(price,textSize,true)-coinSize)*.5f;
-                                const float y=H*.1938889f+variantGroupRise-variantHeadingShift;
-                                shopPriceMark(d,start+12.f*scale,y,.8f*scale,true,variantGroupAlpha);
-                                text(d,price,start+coinSize,y-17.f*scale,textSize,color(0x21150D,.8f*variantGroupAlpha),false,0,true);
-                                text(d,price,start+coinSize-scale,y-19.f*scale,textSize,color(0xFFFFFF,variantGroupAlpha),false,0,true);
-                            }
-                            label(d,variantDisplay.name,W*.5f,H*.78f+variantGroupRise,24*scale,variantGroupAlpha,true);
-                        }
+                        if(variantGroupAlpha>.001f)
+                            label(d,"Select the vehicle's variant",W*.5f,H*.78f+variantGroupRise,24*scale,variantGroupAlpha,true);
                         const float variantArrowAlpha=s.variantArrows.alpha(s.clock);
                         if(variantArrowAlpha>.001f){
                             const float blink=.35f+.65f*(.5f+.5f*std::cos(float(s.clock)*2.f*pi*8.f));

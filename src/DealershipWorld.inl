@@ -172,19 +172,21 @@ void updateGalleryMarkers(const game::OpenState& gate, bool confirm, uint64_t ti
         V3 at = location.entry;
         reinterpret_cast<void(__cdecl*)(unsigned,unsigned short,V3&,float,unsigned char,unsigned char,unsigned char,unsigned char,unsigned short,float,short)>(0x725BA0)(
             0x47543400u + unsigned(i),1,at,2.f,255,0,0,228,2048,.2f,0);
-        if (gate.ready() && !game::mission() && distance <= 10.f) nearest = Gallery(i);
+        if (gate.ready() && distance <= 10.f) nearest = Gallery(i);
     }
-    static bool previouslyWanted=false;
+    static bool previouslyWanted=false, previouslyMission=false;
+    const bool mission=nearest!=Gallery::Main && game::mission();
     const bool wanted=nearest!=Gallery::Main && playerWantedForGallery();
-    if (nearest != approaching || wanted!=previouslyWanted || (wanted && pressed)) {
+    if (nearest != approaching || wanted!=previouslyWanted || mission!=previouslyMission || ((wanted || mission) && pressed)) {
         approaching = nearest;
         arrivalTime = -1;
         if (nearest != Gallery::Main) reinterpret_cast<void(__cdecl*)(const char*,bool,bool,bool)>(0x588BE0)(
-            wanted?"Lose your wanted level to access this dealership's vehicle gallery.":galleries[int(nearest)].prompt,true,false,false);
+            mission?"Leave the active mission to access this dealership's vehicle gallery.":wanted?"Lose your wanted level to access this dealership's vehicle gallery.":galleries[int(nearest)].prompt,true,false,false);
     }
     previouslyWanted=wanted;
+    previouslyMission=mission;
     if (nearest == Gallery::Main) return;
-    if(wanted) { arrivalTime=-1;return; }
+    if(wanted || mission) { arrivalTime=-1;return; }
     if (pressed && arrivalTime < 0) arrivalTime=0;
     if (arrivalTime < 0) return;
     arrivalTime += dt;

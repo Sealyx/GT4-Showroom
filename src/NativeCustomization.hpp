@@ -226,6 +226,7 @@ namespace gt4::customizationNative
             return true;
         }
         if (!gta::modelReady(entry.id)) {
+            game::queue(entry.id);
             return false;
         }
         void* info = gta::modelInfo(entry.id);

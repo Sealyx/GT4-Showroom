@@ -123,6 +123,15 @@ namespace gt4
         return valid || fail(PcmReadError::Unsupported);
     }
 
+    struct ExitMusicFade {
+        bool active=false;
+        uint64_t began=0;
+        float from=0;
+        void begin(uint64_t now,float gain){active=true;began=now;from=std::clamp(gain,0.f,1.f);}
+        float gain(uint64_t now)const{const float t=std::clamp(float(now-began)/500.f,0.f,1.f);return from*(1-t*t*(3-2*t));}
+        bool finished(uint64_t now)const{return now-began>=500;}
+    };
+
     class Audio
     {
         static constexpr std::array<const wchar_t*, 10> effectFiles{
@@ -289,6 +298,7 @@ namespace gt4
         }
 
         float transitionGain = 1.f;
+        ExitMusicFade exitMusicFade;
         unsigned gameEffectsVolume = 64, gameRadioVolume = 64;
 
         LONG effectVolume() const
@@ -443,6 +453,7 @@ namespace gt4
 
         void startFailure()
         {
+            exitMusicFade={};
             if (!enabled || !failure) {
                 return;
             }
@@ -496,6 +507,7 @@ namespace gt4
             if(!ds){init(window,folder);loadedMusicTrack=musicTrack;}
         }
         void pumpMusic(){
+            if(exitMusicFade.active)return;
             if(pendingMusic.valid() && pendingMusic.wait_for(std::chrono::seconds(0))==std::future_status::ready){
                 MusicDecode decoded;
                 try{decoded=pendingMusic.get();}catch(...){decoded.okay=false;}
@@ -520,6 +532,8 @@ namespace gt4
                 return;
             }
             endFailure();
+            if(exitMusicFade.active && shopMusic){if(auto* active=activeBed())active->Stop();shopMusic=false;bedPlaying=false;}
+            exitMusicFade={};
             if(restart)musicStarted=false;
             waitForChosenTrack=!shopMusic && loadedMusicTrack!=musicTrack;
             if(waitForChosenTrack && bed){bed->Stop();bedPlaying=false;}
@@ -528,14 +542,18 @@ namespace gt4
             playBed();
         }
 
-        void stopBed()
+        void fadeOutBed()
         {
-            running = false;
-            prizeActive = false;
+            if(running && !exitMusicFade.active)exitMusicFade.begin(GetTickCount64(),musicGain*transitionGain);
+            running=false;
+            prizeActive=false;
         }
+
+        void stopBed(){fadeOutBed();}
 
         void startPrize()
         {
+            exitMusicFade={};
             running = false;
             if (auto* active = activeBed()) {
                 active->Stop();
@@ -585,6 +603,7 @@ namespace gt4
 
         void setShopMusic(bool on, const std::wstring& folder = {})
         {
+            if(exitMusicFade.active)return;
             if (on == shopMusic) {
                 return;
             }
@@ -610,10 +629,12 @@ namespace gt4
             const float dt = previous ? std::min(float(tick - previous) / 1000.f, .1f) : 0;
             previous = tick;
             const float target = running && focused && enabled ? 1.f : 0.f;
-            musicGain += std::clamp(target - musicGain, -dt / .15f, dt / .15f);
+            const bool exiting=exitMusicFade.active;
+            if(exiting)musicGain=exitMusicFade.gain(tick);
+            else musicGain += std::clamp(target - musicGain, -dt / .15f, dt / .15f);
             if (auto* active = activeBed(); active && bedPlaying) {
                 const HRESULT result = active->SetVolume(
-                    mixedVolume(masterVolume, bedVolume, gameRadioVolume, musicGain * transitionGain));
+                    mixedVolume(masterVolume, bedVolume, gameRadioVolume, musicGain * (exiting?1.f:transitionGain)));
                 if (FAILED(result)) {
                     fault("music-volume", shopMusic ? L"transfender.wav" : L"music.wav", result);
                 }
@@ -622,6 +643,7 @@ namespace gt4
                     bedPlaying = false;
                 }
             }
+            if(exiting && exitMusicFade.finished(tick)){exitMusicFade={};shopMusic=false;}
             const float prizeTarget = prizeActive && focused && enabled ? 1.f : 0.f;
             prizeGain += std::clamp(prizeTarget - prizeGain, -dt / .12f, dt / .22f);
             if (prize && prizePlaying) {
@@ -699,6 +721,9 @@ namespace gt4
         }
 
 #ifdef AUDIO_REVIEW
+        float reviewMusicGain()const{return musicGain*(exitMusicFade.active?1.f:transitionGain);}
+        bool reviewBedPlaying()const{return bedPlaying;}
+        size_t reviewIndependentVoices()const{return size_t(std::count_if(voices.begin(),voices.end(),[](const Voice& v){return v.buffer && v.sceneIndependent;}));}
         int reviewLoadedTrack()const{return loadedMusicTrack;}
         DWORD reviewMusicPosition()const{DWORD play=0,write=0;if(bed)bed->GetCurrentPosition(&play,&write);return play;}
 #endif
@@ -823,6 +848,7 @@ namespace gt4
 
         void stop()
         {
+            exitMusicFade={};
             endFailure();
             prizeActive = false;
             prizeResume = false;

@@ -524,6 +524,7 @@ namespace gt4::nativePreview
     inline std::unique_ptr<Mesh> snapshot(int id, void (*prepare)(void*) = nullptr, bool clean = false,
                                           unsigned textureLimit = 0)
     {
+        if(!gta::modelReady(id)){game::queue(id);captureFailure="native model is not resident yet";return nullptr;}
         PreviewTextureScope textureScope(textureLimit);
         captureFailure.clear();
         const bool plugin = GetModuleHandleW(L"VehFuncs.asi") || GetModuleHandleW(L"ImVehFt.asi") ||

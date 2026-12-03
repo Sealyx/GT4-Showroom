@@ -1449,6 +1449,10 @@ namespace gt4
             lastCompletedSelection = page;
             if(page==Page::Cars && variantChoices.size()>1){variantBase=variantPresentation=cars[selected];variantChoice=0;variantSession=true;setSelectionPage(Page::Variant);cue=Cue::Accept;return;}
             if (page == Page::Cars || page==Page::Variant) {
+                if(dealerPurchaseEnabled && appearanceEntry(cars[selected]).price>dealerBalance){
+                    status.clear();searchFailed=false;searchResultId=-1;searchNotice="Insufficient funds to purchase this vehicle.";
+                    searchUntil=clock+2.8;cue=Cue::Error;return;
+                }
                 selectionHasColors = !cars[selected].paints.empty();
                 if (selectionHasColors) {
                     setSelectionPage(Page::Paint);
