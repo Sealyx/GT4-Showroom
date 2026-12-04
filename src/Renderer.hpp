@@ -4045,6 +4045,7 @@ namespace gt4
                                                   !s.studioView.active && !s.photo.active;
                     const float browseMix = normalAutomobile ? (1.f - s.ui.cinematic.mix) : 0.f;
                     const int framingClass = classIndex(e.classId);
+                    const bool framingVan=e.vanBody || e.modelKey==modelNameKey("boxmaa");
                     const bool stagedEntry = (normalAutomobile || protectedBike) && browseEntry;
                     if (entryPreviewModel != e.id || entrySelectionStamp != s.changed ||
                         entrySessionStamp != s.opened || entryRenderableAt > s.clock) {
@@ -4258,19 +4259,19 @@ namespace gt4
                             mediumBody * ease((bodyHeight-1.55f)/.10f) * (1.f-ease((bodyHeight-2.20f)/.18f)) * enclosedRoof : 0.f;
                         const float suvAdjustment=approvedPolice || monsterProfile ?1.f:(1.f-.06f*suvMix)*(1.f-.06f*fourDoorSUV);
                         boost*=suvAdjustment;
-                        if(e.kind==0 && e.vanBody && !monsterProfile && roofCoverage>.5f)boost*=.86f;
+                        if(e.kind==0 && framingVan && !monsterProfile && roofCoverage>.5f)boost*=.86f;
                         const bool narrowUtility=bodyLength>3.8f&&bodyLength<5.3f&&bodyWidth<2.18f&&bodyHeight>1.75f&&bodyHeight<2.3f;
                         const bool tallMPV=roofCoverage>.65f&&bodyHeight/bodyWidth>1.05f;
                         const bool raisedPickup=framingClass==4&&roofCoverage>.58f&&roofCoverage<.65f;
-                        if(e.kind==0&&!e.vanBody&&!monsterProfile&&narrowUtility&&(tallMPV||raisedPickup))boost*=.95f;
+                        if(e.kind==0&&!framingVan&&!monsterProfile&&narrowUtility&&(tallMPV||raisedPickup))boost*=.95f;
                         const bool frontDoors=main->cinematic.parts[size_t(CinematicComponent::FrontLeftDoor)].present ||
                                               main->cinematic.parts[size_t(CinematicComponent::FrontRightDoor)].present;
-                        if(e.kind==0 && frontDoors && !rearDoors && !cargoCategory && !e.vanBody && !monsterProfile && !openCompact)
+                        if(e.kind==0 && frontDoors && !rearDoors && !cargoCategory && !framingVan && !monsterProfile && !openCompact)
                             boost*=.95f;
                         const bool pickupBody=framingClass==4 && frontDoors && roofCoverage<.65f && bodyLength>3.8f && bodyHeight<2.6f;
                         const bool peopleCarrier=roofCoverage>.70f && bodyHeight>1.65f && bodyLength>3.8f && bodyLength<5.8f;
                         const bool camperBody=framingClass==4 && bodyLength>5.3f && bodyHeight>2.4f;
-                        if(e.kind==0 && !e.vanBody && !monsterProfile && (pickupBody || camperBody || peopleCarrier))boost*=.90f;
+                        if(e.kind==0 && !framingVan && !monsterProfile && (pickupBody || camperBody || peopleCarrier))boost*=.90f;
                         if (framing->thinUpperAccessory) {
                             const float shortCabin=1.f-ease((bodyHeight-2.15f)/.30f);
                             const float tallCabin=ease((bodyHeight-3.0f)/.60f) * ease((bodyWidth/bodyLength-.33f)/.06f);
@@ -4280,6 +4281,7 @@ namespace gt4
                         if(e.modelKey==modelNameKey("hotknife"))boost=std::min(W*.55f/bodyScreenWidth,H*.48f/bodyScreenHeight);
                         for(const char* name:{"kart","landstal","patriot","baggage","tractor","burrito","newsvan"})
                             if(e.modelKey==modelNameKey(name)){boost*=.94f;break;}
+                        if(e.modelKey==modelNameKey("gusion"))boost*=1.12f;
                         mainCam.focal *= 1.f+(std::max(.2f,boost)-1.f)*browseMix;
                     }
                     if (protectedBike && !s.studioView.active && !s.photo.active && !s.enthusia) {

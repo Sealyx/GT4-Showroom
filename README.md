@@ -164,3 +164,5 @@ The Variants stage shows its Michroma instruction below the vehicle, without an 
 Photo Lab entry/return invalidates reflection captures so temporary environments cannot remain cached when animation is frozen. All Countries and All Classes indicators remain independently selected until an option in their respective group is deselected.
 
 Bunger uses a wider body framing envelope so its thin antenna and short novelty body do not produce an excessively close browsing fit.
+
+Boxmaa shares Boxman's van framing profile without changing its native vehicle registration. Gusion uses a closer browsing fit while retaining its crane geometry.
