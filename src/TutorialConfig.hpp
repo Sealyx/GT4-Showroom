@@ -18,7 +18,6 @@ namespace gt4
         }
         const bool enabled = value[0] != L'0';
         WritePrivateProfileStringW(L"GT4Showroom",L"TutorialBox",nullptr,ini);
-        // Delete only obsolete keys from older installations
         for (const auto* section : {L"GT4Showroom", L"TutorialBox"}) {
             for (const auto* key : {L"SeenMask", L"TutorialSeenMask", L"WelcomeSeen", L"CinematicTutorialSeen",
                                     L"CustomizationIntroSeen", L"CustomizationTutorialSeen", L"ViewerTutorialSeen"}) {

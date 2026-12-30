@@ -1,10 +1,10 @@
 #include "ModelFonts.hpp"
 #include "Game.hpp"
-#include "Dealership.hpp"
+#include "Dealership/Dealership.hpp"
 #include "Variants.hpp"
-#include "PurchasePrices.hpp"
+#include "Dealership/PurchasePrices.hpp"
 #include "SettingsFiles.hpp"
-#include "VehiclePayment.hpp"
+#include "Dealership/VehiclePayment.hpp"
 #include "DiagnosticLog.hpp"
 #include "Audio.hpp"
 #include "InstallLock.hpp"
@@ -193,7 +193,7 @@ namespace gt4
     bool secretSchoolMusicPlayed = false;
     SecretFeaturesChoice secretSchoolPending = SecretFeaturesChoice::None;
     double secretSchoolClosing = 0;
-#include "DealershipWorld.inl"
+#include "Dealership/DealershipWorld.inl"
     void blockOpenInput();
     void finishSettings();
 
@@ -207,7 +207,7 @@ namespace gt4
         nativePreview::diagnostic = diagnostics.enabled.load(std::memory_order_relaxed) ? log : nullptr;
     }
 
-#include "Platform.inl"
+#include "Dealership/Platform.inl"
 
     void saveCurrentFavorites()
     {

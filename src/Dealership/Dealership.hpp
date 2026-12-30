@@ -1,5 +1,5 @@
 #pragma once
-#include "TrackCatalog.hpp"
+#include "../TrackCatalog.hpp"
 #include <windows.h>
 #include <array>
 #include <string>

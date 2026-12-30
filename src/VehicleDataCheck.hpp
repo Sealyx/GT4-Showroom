@@ -22,7 +22,7 @@ inline VehicleDataResult inspectVehicleData(const VehicleDataFacts& f,const Vehi
         const auto texture=lowerName(f.texture);
         if(!texture.empty() && !files->assets.count(texture+".txd")){result.issues.push_back("TXD source not found: "+texture+(f.resident?"; model is already resident":""));result.unsafe=result.unsafe||!f.resident;}
     }
-    // An absent combination list is valid for vehicles with a single paint channel
+    // absent combination list should be vaild for vehicles with a single paint channel
     if(f.badPalette){result.issues.push_back("paint combination references an unreadable palette color");result.unsafe=true;}
     if(!f.model.empty() && !f.nameResolved && !(files && files->gxt.count(lowerName(f.nameKey))))result.issues.push_back("model has no resolved GXT display-name entry");
     if(files && !files->audio.empty() && !f.vanilla && !name.empty() && f.audioRequired && !files->audio.count(name))result.issues.push_back("no explicit vehicle-audio row found; inherited audio is not verified");

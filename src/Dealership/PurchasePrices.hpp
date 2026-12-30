@@ -1,5 +1,5 @@
 #pragma once
-#include "Variants.hpp"
+#include "../Variants.hpp"
 #include <limits>
 namespace gt4 {
 struct PurchasePrices {

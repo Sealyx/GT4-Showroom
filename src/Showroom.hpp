@@ -17,7 +17,7 @@
 #include "SearchPanel.hpp"
 #include "LicensePlate.hpp"
 #include "InformationPanel.hpp"
-#include "PurchasePresentation.hpp"
+#include "Dealership/PurchasePresentation.hpp"
 #include "SelectionPanelMotion.hpp"
 
 namespace gt4

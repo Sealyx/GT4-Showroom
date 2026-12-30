@@ -1687,7 +1687,7 @@ namespace gt4
         }
 
 #include "InformationRenderer.inl"
-#include "PurchaseRenderer.inl"
+#include "Dealership/PurchaseRenderer.inl"
 
         bool rect(IDirect3DDevice9* d,
                   float x,
