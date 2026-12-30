@@ -113,7 +113,7 @@ void finishSettings()
     ui.menuSnapshot = false;
 }
 
-#include "TransFenderControls.inl"
+#include "../TransFender/TransFenderControls.inl"
 
 void openStudioSettings(float x, float y, bool keyboard)
 {

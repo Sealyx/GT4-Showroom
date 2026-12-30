@@ -1,4 +1,4 @@
-#include "ModelFonts.hpp"
+#include "UserInterface/ModelFonts.hpp"
 #include "Game.hpp"
 #include "Dealership/Dealership.hpp"
 #include "Variants.hpp"
@@ -12,9 +12,9 @@
 #include "FilterConfig.hpp"
 #include "Favorites.hpp"
 #include "HotkeyConfig.hpp"
-#include "KeyboardInput.hpp"
+#include "UserInterface/KeyboardInput.hpp"
 #include "StudioConfig.hpp"
-#include "TutorialConfig.hpp"
+#include "UserInterface/TutorialConfig.hpp"
 #include "NativePreview.hpp"
 #include "NativePrize.hpp"
 #include "NativeLiveries.hpp"
@@ -24,9 +24,9 @@
 #include "OutcomeCamera.hpp"
 #include "FixedCameraBridge.hpp"
 #include "RecoveryFade.hpp"
-#include "SearchInput.hpp"
+#include "UserInterface/SearchInput.hpp"
 #include "CountryRegistryIni.hpp"
-#include "Controller.hpp"
+#include "UserInterface/Controller.hpp"
 #include "PaintSources.hpp"
 #include "VehicleFiles.hpp"
 #include "VehicleDataCheck.hpp"
@@ -1328,7 +1328,7 @@ namespace gt4
         }
     }
 
-#include "StudioControls.inl"
+#include "UserInterface/StudioControls.inl"
 
     void logAudioFaults()
     {

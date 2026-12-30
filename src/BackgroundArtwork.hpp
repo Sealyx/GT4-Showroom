@@ -1,7 +1,7 @@
 #pragma once
 #include "BackdropTransform.hpp"
 #include "BackgroundArtworkData.hpp"
-#include "VehicleLogos.hpp"
+#include "UserInterface/VehicleLogos.hpp"
 #include <fstream>
 #include <map>
 #include <future>

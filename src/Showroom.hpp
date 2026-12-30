@@ -9,16 +9,16 @@
 #include "ModelNames.hpp"
 #include "PreviewMotion.hpp"
 #include "Countries.hpp"
-#include "StudioUI.hpp"
-#include "CountryPicker.hpp"
+#include "UserInterface/StudioUI.hpp"
+#include "UserInterface/CountryPicker.hpp"
 #include "CinematicStudio.hpp"
 #include "TransFender.hpp"
 #include "StudioViewPhoto.hpp"
-#include "SearchPanel.hpp"
-#include "LicensePlate.hpp"
-#include "InformationPanel.hpp"
+#include "UserInterface/SearchPanel.hpp"
+#include "UserInterface/LicensePlate.hpp"
+#include "UserInterface/InformationPanel.hpp"
 #include "Dealership/PurchasePresentation.hpp"
-#include "SelectionPanelMotion.hpp"
+#include "UserInterface/SelectionPanelMotion.hpp"
 
 namespace gt4
 // main showroom controller

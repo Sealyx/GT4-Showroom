@@ -1,5 +1,5 @@
 #pragma once
-#include "PaintNames.hpp"
+#include "UserInterface/PaintNames.hpp"
 #include "RegisteredNames.hpp"
 #include <filesystem>
 #include <map>

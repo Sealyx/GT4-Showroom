@@ -1,5 +1,5 @@
 #pragma once
-#include "AssetPaths.hpp"
+#include "../AssetPaths.hpp"
 #include <algorithm>
 #include <array>
 #include <cstdint>

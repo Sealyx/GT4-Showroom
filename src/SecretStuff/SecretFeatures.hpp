@@ -747,7 +747,7 @@ namespace gt4
 }
 #include "Renderer.hpp"
 
-#include "ResultButtonArt.hpp"
+#include "../UserInterface/ResultButtonArt.hpp"
 
 namespace gt4
 {

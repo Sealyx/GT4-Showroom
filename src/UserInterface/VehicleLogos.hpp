@@ -1,5 +1,5 @@
 #pragma once
-#include "ModelNames.hpp"
+#include "../ModelNames.hpp"
 #include <windows.h>
 #include <wincodec.h>
 #include <d3d9.h>

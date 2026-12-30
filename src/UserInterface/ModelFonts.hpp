@@ -1,5 +1,5 @@
 #pragma once
-#include "ModelNames.hpp"
+#include "../ModelNames.hpp"
 #include <fstream>
 #include <filesystem>
 #include <map>

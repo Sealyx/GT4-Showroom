@@ -1,17 +1,17 @@
 #pragma once
-#include "TrackCatalog.hpp"
+#include "../TrackCatalog.hpp"
 #include <algorithm>
 #include <array>
 #include <cmath>
 #include <string>
 #include <vector>
-#include "Countries.hpp"
-#include "AudioLevels.hpp"
-#include "StudioPreferences.hpp"
+#include "../Countries.hpp"
+#include "../AudioLevels.hpp"
+#include "../StudioPreferences.hpp"
 #include "Localization.hpp"
-#include "Cinematic.hpp"
-#include "CinematicStudio.hpp"
-#include "CustomizationState.hpp"
+#include "../Cinematic/Cinematic.hpp"
+#include "../Cinematic/CinematicStudio/CinematicStudio.hpp"
+#include "../TransFender/CustomizationState.hpp"
 #include "InputState.hpp"
 
 namespace gt4
