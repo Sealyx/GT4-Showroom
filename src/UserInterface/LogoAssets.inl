@@ -2,14 +2,20 @@
         {
             logos.setRoot(path);
             collectionPath = assetPath(path.parent_path() / L"showroom/collection.png");
-            if (!std::filesystem::exists(collectionPath)) { collectionPath = assetPath(path.parent_path() / L"collection.png"); }
-            if (collectionLogo.texture) {
+            if (!std::filesystem::exists(collectionPath))
+            {
+                collectionPath = assetPath(path.parent_path() / L"collection.png");
+            }
+            if (collectionLogo.texture)
+            {
                 collectionLogo.texture->Release();
                 collectionLogo = {};
             }
             collectionTried = false;
-            for (auto** atlas : {&scriptTitleFont, &bikeTitleFont}) {
-                if (*atlas) {
+            for (auto** atlas : {&scriptTitleFont, &bikeTitleFont})
+            {
+                if (*atlas)
+                {
                     (*atlas)->Release();
                     *atlas = nullptr;
                 }
@@ -20,7 +26,8 @@
 
         void ensureUiAssets(IDirect3DDevice9* d)
         {
-            if (d) {
+            if (d)
+            {
                 fontCreate(d);
             }
         }

@@ -11,18 +11,22 @@ namespace gta
     inline bool processRead(uintptr_t address, void* output, size_t size)
     {
         MEMORY_BASIC_INFORMATION info{};
-        if (!address || !size || !VirtualQuery(reinterpret_cast<void*>(address), &info, sizeof(info))) {
+        if (!address || !size || !VirtualQuery(reinterpret_cast<void*>(address), &info, sizeof(info)))
+        {
             return false;
         }
-        if (info.State != MEM_COMMIT || (info.Protect & (PAGE_NOACCESS | PAGE_GUARD))) {
+        if (info.State != MEM_COMMIT || (info.Protect & (PAGE_NOACCESS | PAGE_GUARD)))
+        {
             return false;
         }
         const DWORD access = info.Protect & 255;
-        if (access == PAGE_EXECUTE) {
+        if (access == PAGE_EXECUTE)
+        {
             return false;
         }
         const uintptr_t base = reinterpret_cast<uintptr_t>(info.BaseAddress);
-        if (address < base || address - base >= info.RegionSize || size > info.RegionSize - (address - base)) {
+        if (address < base || address - base >= info.RegionSize || size > info.RegionSize - (address - base))
+        {
             return false;
         }
         std::memcpy(output, reinterpret_cast<const void*>(address), size);
@@ -48,10 +52,12 @@ namespace gta
     {
         ModelRegistry result;
         uint32_t address = 0;
-        if (!read(0x40CD67, address) || !read(0x40CD58, result.count)) {
+        if (!read(0x40CD67, address) || !read(0x40CD58, result.count))
+        {
             return {};
         }
-        if (!address || result.count < 1 || result.count > 1000000) {
+        if (!address || result.count < 1 || result.count > 1000000)
+        {
             return {};
         }
         result.table = address;
@@ -61,7 +67,8 @@ namespace gta
     inline void* modelInfo(int model)
     {
         const auto models = registry();
-        if (model < 0 || static_cast<uint32_t>(model) >= models.count) {
+        if (model < 0 || static_cast<uint32_t>(model) >= models.count)
+        {
             return nullptr;
         }
         void* info = nullptr;
@@ -78,13 +85,15 @@ namespace gta
     inline bool pedInfo(void* info)
     {
         uintptr_t vtable = 0, method = 0;
-        if (!info || !read(reinterpret_cast<uintptr_t>(info), vtable) || !read(vtable + 4 * sizeof(void*), method)) {
+        if (!info || !read(reinterpret_cast<uintptr_t>(info), vtable) || !read(vtable + 4 * sizeof(void*), method))
+        {
             return false;
         }
         MEMORY_BASIC_INFORMATION page{};
         if (!VirtualQuery(reinterpret_cast<void*>(method), &page, sizeof(page)) || page.State != MEM_COMMIT ||
             (page.Protect & (PAGE_NOACCESS | PAGE_GUARD)) ||
-            !(page.Protect & (PAGE_EXECUTE | PAGE_EXECUTE_READ | PAGE_EXECUTE_READWRITE | PAGE_EXECUTE_WRITECOPY))) {
+            !(page.Protect & (PAGE_EXECUTE | PAGE_EXECUTE_READ | PAGE_EXECUTE_READWRITE | PAGE_EXECUTE_WRITECOPY)))
+        {
             return false;
         }
         return reinterpret_cast<uint8_t(__thiscall*)(void*)>(method)(info) == 7;

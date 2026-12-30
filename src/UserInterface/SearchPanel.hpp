@@ -17,15 +17,13 @@ namespace gt4
 
         UIRect field(int row) const
         {
-            return {box.x + box.w * .36f, box.y + (33 + row * 34) * scale,
-                    box.w * .61f, 24 * scale};
+            return {box.x + box.w * .36f, box.y + (33 + row * 34) * scale, box.w * .61f, 24 * scale};
         }
 
         UIRect button(int index) const
         {
             const float w = (box.w - 76 * scale) * .5f;
-            return {box.x + 25 * scale + index * (w + 26 * scale),
-                    box.y + 140 * scale, w, 21 * scale};
+            return {box.x + 25 * scale + index * (w + 26 * scale), box.y + 140 * scale, w, 21 * scale};
         }
 
         UIRect option(int index) const
@@ -36,7 +34,8 @@ namespace gt4
 
         UIRect target(int row, bool picker, bool byId) const
         {
-            if (picker) {
+            if (picker)
+            {
                 return option(byId ? 1 : 0);
             }
             return row < 2 ? field(row) : button(row - 2);
@@ -44,9 +43,11 @@ namespace gt4
 
         int hit(float x, float y) const
         {
-            for (int i = 0; i < 4; ++i) {
+            for (int i = 0; i < 4; ++i)
+            {
                 const auto rect = i < 2 ? field(i) : button(i - 2);
-                if (rect.contains(x, y)) {
+                if (rect.contains(x, y))
+                {
                     return i;
                 }
             }

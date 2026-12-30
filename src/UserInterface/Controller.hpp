@@ -18,7 +18,8 @@ namespace gt4
 
     inline float deadAxis(int v, int limit, int zone)
     {
-        if (std::abs(v) <= zone) {
+        if (std::abs(v) <= zone)
+        {
             return 0;
         }
         return std::copysign(std::min(1.f, float(std::abs(v) - zone) / float(limit - zone)), float(v));
@@ -27,10 +28,12 @@ namespace gt4
     inline PadActions nativeController(const ControllerInput& p)
     {
         PadActions o;
-        auto b = [&](size_t off) {
+        auto b = [&](size_t off)
+        {
             return p.down(off);
         };
-        auto a = [&](int i) {
+        auto a = [&](int i)
+        {
             return deadAxis(p.values[size_t(i)], 128, 28);
         };
         o.pause = b(0x18);
@@ -50,7 +53,8 @@ namespace gt4
         o.nextHotspot = b(0xC);
         o.togglePanels = o.previousHotspot && o.nextHotspot;
         o.zoom = (b(0xE) ? 1.f : 0.f) - (b(0xA) ? 1.f : 0.f);
-        if (!o.zoom) {
+        if (!o.zoom)
+        {
             o.zoom = (b(0xC) ? 1.f : 0.f) - (b(0x8) ? 1.f : 0.f);
             o.zoomFromShoulders = o.zoom != 0;
         }

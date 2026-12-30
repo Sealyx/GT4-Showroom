@@ -1,6 +1,7 @@
         bool loadFont(const std::wstring& file, const std::wstring& family)
         {
-            if (font) {
+            if (font)
+            {
                 font->Release();
                 font = nullptr;
             }
@@ -10,7 +11,8 @@
 
         bool loadPrizeNameFont(const std::wstring& file, int weight = FW_BOLD)
         {
-            if (prizeNameFont) {
+            if (prizeNameFont)
+            {
                 prizeNameFont->Release();
                 prizeNameFont = nullptr;
             }
@@ -19,7 +21,8 @@
 
         bool loadInfoFont(const std::wstring& file)
         {
-            if (infoFont) {
+            if (infoFont)
+            {
                 infoFont->Release();
                 infoFont = nullptr;
             }
@@ -28,7 +31,8 @@
 
         TextStyle infoStyle(IDirect3DDevice9* device)
         {
-            if (!infoFont && infoAsset.loaded()) {
+            if (!infoFont && infoAsset.loaded())
+            {
                 fontAtlas(device, infoFont, infoWidths, infoAsset, 96, 128, nullptr, false);
             }
             return infoFont ? TextStyle{infoFont, infoWidths, 96, 128, 1.08f} : textStyle(true);
@@ -42,14 +46,15 @@
         static float textWidth(const std::string& source, float h, const TextStyle& style)
         {
             const auto& s = localized(source);
-            if (needsUnicode(s)) {
+            if (needsUnicode(s))
+            {
                 return UnicodeText::measure(s) * h;
             }
             const auto& advances = style.advances;
             float w = 0;
-            for (unsigned char c : s) {
-                w += (c >= 32 && c < 128 ? advances[c - 32] : advances['?' - 32]) * h /
-                     style.em * style.widthScale;
+            for (unsigned char c : s)
+            {
+                w += (c >= 32 && c < 128 ? advances[c - 32] : advances['?' - 32]) * h / style.em * style.widthScale;
             }
             return w;
         }
@@ -72,7 +77,8 @@
 
         void releaseTitleFont()
         {
-            if (titleFont) {
+            if (titleFont)
+            {
                 titleFont->Release();
                 titleFont = nullptr;
             }

@@ -27,11 +27,14 @@ namespace gt4
 
         template <class E> bool hides(const E& e) const
         {
-            if (ids.count(e.id)) {
+            if (ids.count(e.id))
+            {
                 return true;
             }
-            for (const auto& name : names) {
-                if (sameModelName(e, name)) {
+            for (const auto& name : names)
+            {
+                if (sameModelName(e, name))
+                {
                     return true;
                 }
             }
@@ -42,30 +45,41 @@ namespace gt4
     inline void parseModelTokens(const std::string& text, ExclusionConfig& out)
     {
         size_t start = 0;
-        while (start < text.size()) {
+        while (start < text.size())
+        {
             const auto stop = text.find(',', start);
             const auto token = trimName(text.substr(start, stop == std::string::npos ? stop : stop - start));
-            if (!token.empty()) {
+            if (!token.empty())
+            {
                 int id = -1;
-                if (decimalModelId(token, id)) {
+                if (decimalModelId(token, id))
+                {
                     out.ids.insert(id);
-                } else {
+                }
+                else
+                {
                     bool valid = token.size() <= 96, letter = false;
-                    for (unsigned char c : token) {
+                    for (unsigned char c : token)
+                    {
                         letter = letter || std::isalpha(c);
                         valid = valid && (c < 128) && (std::isalnum(c) || c == '_' || c == '-' || c == ' ' || c == '.');
                     }
-                    if (valid && letter) {
+                    if (valid && letter)
+                    {
                         const auto name = lowerName(token);
-                        if (std::find(out.names.begin(), out.names.end(), name) == out.names.end()) {
+                        if (std::find(out.names.begin(), out.names.end(), name) == out.names.end())
+                        {
                             out.names.push_back(name);
                         }
-                    } else {
+                    }
+                    else
+                    {
                         ++out.invalid;
                     }
                 }
             }
-            if (stop == std::string::npos) {
+            if (stop == std::string::npos)
+            {
                 break;
             }
             start = stop + 1;
@@ -75,26 +89,34 @@ namespace gt4
     inline size_t parseModelIds(const std::string& text, std::set<int>& ids)
     {
         size_t invalid = 0, start = 0;
-        while (start < text.size()) {
+        while (start < text.size())
+        {
             const auto stop = text.find(',', start);
             const size_t end = stop == std::string::npos ? text.size() : stop;
             auto a = text.data() + start, b = text.data() + end;
-            while (a < b && std::isspace(static_cast<unsigned char>(*a))) {
+            while (a < b && std::isspace(static_cast<unsigned char>(*a)))
+            {
                 ++a;
             }
-            while (b > a && std::isspace(static_cast<unsigned char>(b[-1]))) {
+            while (b > a && std::isspace(static_cast<unsigned char>(b[-1])))
+            {
                 --b;
             }
-            if (a != b) {
+            if (a != b)
+            {
                 int id = -1;
                 auto result = std::from_chars(a, b, id);
-                if (result.ec == std::errc{} && result.ptr == b && id >= 0 && id < 1000000) {
+                if (result.ec == std::errc{} && result.ptr == b && id >= 0 && id < 1000000)
+                {
                     ids.insert(id);
-                } else {
+                }
+                else
+                {
                     ++invalid;
                 }
             }
-            if (stop == std::string::npos) {
+            if (stop == std::string::npos)
+            {
                 break;
             }
             start = stop + 1;

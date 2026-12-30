@@ -20,15 +20,11 @@ namespace gt4
                game::field<uint16_t>(self, 0xC) == 15;
     }
 
-    inline bool processFixedShot(FixedCameraNative original,
-                                 void* self,
-                                 const V3& nativeTarget,
-                                 float a,
-                                 float b,
-                                 float c,
-                                 const OwnedFixedPose* owned)
+    inline bool processFixedShot(FixedCameraNative original, void* self, const V3& nativeTarget, float a, float b,
+                                 float c, const OwnedFixedPose* owned)
     {
-        if (!owned || !ownedFixedInstance(self)) {
+        if (!owned || !ownedFixedInstance(self))
+        {
             original(self, nativeTarget, a, b, c);
             return false;
         }

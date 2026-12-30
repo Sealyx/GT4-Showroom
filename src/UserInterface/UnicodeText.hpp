@@ -10,16 +10,20 @@
 
 namespace gt4
 {
-    inline bool needsUnicode(const std::string &value)
+    inline bool needsUnicode(const std::string& value)
     {
-        return std::any_of(value.begin(), value.end(), [](unsigned char c) { return c >= 128; });
+        return std::any_of(value.begin(), value.end(),
+                           [](unsigned char c)
+                           {
+                               return c >= 128;
+                           });
     }
 
     struct UnicodeText
     {
         struct Image
         {
-            IDirect3DTexture9 *texture = nullptr;
+            IDirect3DTexture9* texture = nullptr;
             unsigned width = 0, height = 0;
             float em = 64, advance = 0;
             size_t bytes = 0;
@@ -36,7 +40,7 @@ namespace gt4
 
         void reset()
         {
-            for (auto &entry : images)
+            for (auto& entry : images)
             {
                 if (entry.second.texture)
                 {
@@ -54,7 +58,7 @@ namespace gt4
                                CLIP_DEFAULT_PRECIS, ANTIALIASED_QUALITY, DEFAULT_PITCH, localization.family());
         }
 
-        static float measure(const std::string &text)
+        static float measure(const std::string& text)
         {
             static std::unordered_map<std::string, float> measured;
             static int measuredLanguage = -1;
@@ -95,7 +99,7 @@ namespace gt4
         }
 
         // render complete unicode runs through windows font fallback instead of treating utf-8 bytes as glyphs
-        const Image *get(IDirect3DDevice9 *device, const std::string &text)
+        const Image* get(IDirect3DDevice9* device, const std::string& text)
         {
             if (language != localization.selected)
             {
@@ -175,7 +179,7 @@ namespace gt4
             bitmapInfo.bmiHeader.biHeight = -LONG(image.height);
             bitmapInfo.bmiHeader.biPlanes = 1;
             bitmapInfo.bmiHeader.biBitCount = 32;
-            void *pixels = nullptr;
+            void* pixels = nullptr;
             HBITMAP bitmap = font && image.bytes <= budget && image.width <= caps.MaxTextureWidth &&
                                      image.height <= caps.MaxTextureHeight
                                  ? CreateDIBSection(dc, &bitmapInfo, DIB_RGB_COLORS, &pixels, nullptr, 0)
@@ -197,9 +201,9 @@ namespace gt4
                     {
                         for (unsigned y = 0; y < image.height; ++y)
                         {
-                            auto *row = reinterpret_cast<uint32_t *>(static_cast<uint8_t *>(locked.pBits) +
-                                                                     size_t(y) * locked.Pitch);
-                            const auto *input = static_cast<uint32_t *>(pixels) + size_t(y) * image.width;
+                            auto* row = reinterpret_cast<uint32_t*>(static_cast<uint8_t*>(locked.pBits) +
+                                                                    size_t(y) * locked.Pitch);
+                            const auto* input = static_cast<uint32_t*>(pixels) + size_t(y) * image.width;
                             for (unsigned x = 0; x < image.width; ++x)
                             {
                                 const uint32_t coverage =

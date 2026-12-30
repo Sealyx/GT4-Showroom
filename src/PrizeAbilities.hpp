@@ -20,7 +20,8 @@ namespace gt4
 
         void restore(AbilityState& item, Backend& backend)
         {
-            if (backend.valid(item)) {
+            if (backend.valid(item))
+            {
                 backend.restore(item);
             }
         }
@@ -33,11 +34,14 @@ namespace gt4
 
         bool add(uintptr_t vehicle, int model, PrizeAbility ability, Backend& backend)
         {
-            if (ability == PrizeAbility::None) {
+            if (ability == PrizeAbility::None)
+            {
                 return true;
             }
-            for (auto& item : active) {
-                if (item->pointer == vehicle && backend.valid(*item)) {
+            for (auto& item : active)
+            {
+                if (item->pointer == vehicle && backend.valid(*item))
+                {
                     return false;
                 }
             }
@@ -46,21 +50,25 @@ namespace gt4
             item->model = model;
             item->ability = ability;
             item->reference = backend.reference(vehicle);
-            if (item->reference < 0 || !backend.valid(*item)) {
+            if (item->reference < 0 || !backend.valid(*item))
+            {
                 return false;
             }
             backend.baseline(*item);
-            if (ability == PrizeAbility::HeavyRamming) {
+            if (ability == PrizeAbility::HeavyRamming)
+            {
                 if (!std::isfinite(item->mass) || item->mass < 1 || item->mass > 1000000 ||
                     !std::isfinite(item->turnMass) || item->turnMass <= 0 || item->turnMass > 1e12f ||
-                    !std::isfinite(item->buoyancy) || item->buoyancy <= 0 || item->buoyancy > 1e12f) {
+                    !std::isfinite(item->buoyancy) || item->buoyancy <= 0 || item->buoyancy > 1e12f)
+                {
                     return false;
                 }
                 item->targetMass = item->mass * 6;
                 item->targetTurnMass = item->turnMass * 2.5f;
                 item->targetBuoyancy = item->buoyancy * 6;
             }
-            if (active.size() >= 32) {
+            if (active.size() >= 32)
+            {
                 restore(*active.front(), backend);
                 active.erase(active.begin());
             }
@@ -71,9 +79,11 @@ namespace gt4
 
         void maintain(Backend& backend)
         {
-            for (auto it = active.begin(); it != active.end();) {
+            for (auto it = active.begin(); it != active.end();)
+            {
                 auto& item = **it;
-                if (!backend.valid(item)) {
+                if (!backend.valid(item))
+                {
                     it = active.erase(it);
                     continue;
                 }
@@ -84,7 +94,8 @@ namespace gt4
 
         void clear(Backend& backend)
         {
-            for (auto& item : active) {
+            for (auto& item : active)
+            {
                 restore(*item, backend);
             }
             active.clear();

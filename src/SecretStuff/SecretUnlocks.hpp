@@ -1,5 +1,5 @@
 #pragma once
-#include "ModelFilter.hpp"
+#include "../ModelFilter.hpp"
 #include <array>
 #include <windows.h>
 
@@ -26,14 +26,11 @@ namespace gt4
         SecretUnlocksConfig result;
         result.models = {};
         std::array<wchar_t, 32768> buffer{};
-        const DWORD n = GetPrivateProfileStringW(L"SecretUnlocks",
-                                                 L"Model",
-                                                 L"sultan,jester,flash,uranus,stratum",
-                                                 buffer.data(),
-                                                 DWORD(buffer.size()),
-                                                 path.c_str());
+        const DWORD n = GetPrivateProfileStringW(L"SecretUnlocks", L"Model", L"sultan,jester,flash,uranus,stratum",
+                                                 buffer.data(), DWORD(buffer.size()), path.c_str());
         std::string text;
-        for (DWORD i = 0; i < n; ++i) {
+        for (DWORD i = 0; i < n; ++i)
+        {
             text += buffer[i] < 128 ? char(buffer[i]) : '?';
         }
         parseModelTokens(text, result.models);

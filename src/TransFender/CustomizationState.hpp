@@ -1,5 +1,5 @@
 #pragma once
-#include "TuningPlan.hpp"
+#include "../TuningPlan.hpp"
 #include <algorithm>
 #include <array>
 #include <string>
@@ -11,7 +11,8 @@ namespace gt4
 {
     inline const char* customizationSlotName(int slot)
     {
-        switch (slot) {
+        switch (slot)
+        {
             case 0:
                 return "Hood";
             case 1:
@@ -89,13 +90,15 @@ namespace gt4
 
         bool allow(uint64_t selectedRevision, const CustomizationAppearance& selectedAppearance, uint64_t now)
         {
-            if (selectedRevision != revision || selectedAppearance != appearance) {
+            if (selectedRevision != revision || selectedAppearance != appearance)
+            {
                 revision = selectedRevision;
                 appearance = selectedAppearance;
                 attempts = 0;
                 nextAttempt = 0;
             }
-            if (attempts >= 3 || now < nextAttempt) {
+            if (attempts >= 3 || now < nextAttempt)
+            {
                 return false;
             }
             ++attempts;
@@ -127,37 +130,46 @@ namespace gt4
         void begin(int id, const std::vector<CustomizationPart>& parts)
         {
             clear();
-            if (id < 0) {
+            if (id < 0)
+            {
                 return;
             }
             model = id;
             std::map<int, const CustomizationPart*> available;
-            for (const auto& part : parts) {
-                if (available.size() >= maxParts) {
+            for (const auto& part : parts)
+            {
+                if (available.size() >= maxParts)
+                {
                     break;
                 }
-                if (part.id >= 0 && customizationSlotName(part.slot)) {
+                if (part.id >= 0 && customizationSlotName(part.slot))
+                {
                     available.emplace(part.id, &part);
                 }
             }
             std::map<int, CustomizationGroup> slots;
             std::set<std::vector<int>> seen;
-            for (const auto& item : available) {
+            for (const auto& item : available)
+            {
                 const auto& part = *item.second;
-                if (!part.compatible || seen.size() >= maxOptions) {
+                if (!part.compatible || seen.size() >= maxOptions)
+                {
                     continue;
                 }
                 CustomizationOption option;
                 option.label = part.label;
-                if (option.label.empty()) {
+                if (option.label.empty())
+                {
                     option.label = customizationSlotName(part.slot);
                 }
                 option.parts.push_back(part.id);
                 option.slots.push_back(part.slot);
-                if (part.linked >= 0) {
+                if (part.linked >= 0)
+                {
                     const auto linked = available.find(part.linked);
                     if (part.linked == part.id || linked == available.end() ||
-                        (linked->second->linked >= 0 && linked->second->linked != part.id)) {
+                        (linked->second->linked >= 0 && linked->second->linked != part.id))
+                    {
                         continue;
                     }
                     option.parts.push_back(linked->first);
@@ -166,45 +178,56 @@ namespace gt4
                 std::sort(option.parts.begin(), option.parts.end());
                 std::sort(option.slots.begin(), option.slots.end());
                 option.slots.erase(std::unique(option.slots.begin(), option.slots.end()), option.slots.end());
-                if (!seen.insert(option.parts).second) {
+                if (!seen.insert(option.parts).second)
+                {
                     continue;
                 }
                 const int slot = option.slots.front();
                 auto& group = slots[slot];
-                if (group.options.empty()) {
+                if (group.options.empty())
+                {
                     group.slot = slot;
                     group.label = customizationSlotName(slot);
                     group.options.push_back({"Stock", {}, {}});
                 }
-                if (option.slots == std::vector<int>({10, 11})) {
+                if (option.slots == std::vector<int>({10, 11}))
+                {
                     group.label = "Bull bars";
                 }
                 group.options.push_back(std::move(option));
             }
-            for (auto& group : slots) {
+            for (auto& group : slots)
+            {
                 groups.push_back(std::move(group.second));
             }
         }
 
         bool select(size_t row, int option)
         {
-            if (row >= groups.size() || option < 0 || size_t(option) >= groups[row].options.size()) {
+            if (row >= groups.size() || option < 0 || size_t(option) >= groups[row].options.size())
+            {
                 return false;
             }
             auto& group = groups[row];
-            if (group.choice == option) {
+            if (group.choice == option)
+            {
                 return true;
             }
             const auto& wanted = group.options[size_t(option)].slots;
-            for (size_t i = 0; i < groups.size(); ++i) {
+            for (size_t i = 0; i < groups.size(); ++i)
+            {
                 auto& other = groups[i];
-                if (i == row || other.choice <= 0) {
+                if (i == row || other.choice <= 0)
+                {
                     continue;
                 }
                 const auto& occupied = other.options[size_t(other.choice)].slots;
-                if (std::any_of(wanted.begin(), wanted.end(), [&](int slot) {
-                        return std::find(occupied.begin(), occupied.end(), slot) != occupied.end();
-                    })) {
+                if (std::any_of(wanted.begin(), wanted.end(),
+                                [&](int slot)
+                                {
+                                    return std::find(occupied.begin(), occupied.end(), slot) != occupied.end();
+                                }))
+                {
                     other.choice = 0;
                 }
             }
@@ -215,18 +238,23 @@ namespace gt4
 
         bool hasSelection() const noexcept
         {
-            return std::any_of(groups.begin(), groups.end(), [](const CustomizationGroup& group) {
-                return group.choice > 0;
-            });
+            return std::any_of(groups.begin(), groups.end(),
+                               [](const CustomizationGroup& group)
+                               {
+                                   return group.choice > 0;
+                               });
         }
 
         std::vector<int> selectedParts() const
         {
             std::vector<int> parts;
-            for (const auto& group : groups) {
+            for (const auto& group : groups)
+            {
                 const auto& selected = group.options[size_t(group.choice)].parts;
-                for (int id : selected) {
-                    if (std::find(parts.begin(), parts.end(), id) == parts.end()) {
+                for (int id : selected)
+                {
+                    if (std::find(parts.begin(), parts.end(), id) == parts.end())
+                    {
                         parts.push_back(id);
                     }
                 }

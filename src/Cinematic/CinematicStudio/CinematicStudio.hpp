@@ -4,7 +4,7 @@
 #include <cmath>
 #include <cstdint>
 #include <vector>
-#include "StudioBackgrounds.hpp"
+#include "../../StudioBackgrounds.hpp"
 
 namespace gt4
 // vehicle studioView's main setup: inspired by gran turismo 7 spec iv update's car studioView
@@ -25,8 +25,8 @@ namespace gt4
         uint32_t halo;
     };
 
-    inline constexpr std::array<const char*, 5> studioViewSceneNames = {
-        "Softbox Studio", "Ribbon Studio", "Wave Studio", "Hot Pursuit", "Custom Studio"};
+    inline constexpr std::array<const char*, 5> studioViewSceneNames = {"Softbox Studio", "Ribbon Studio",
+                                                                        "Wave Studio", "Hot Pursuit", "Custom Studio"};
 
     inline bool studioViewWaveScene(StudioViewScene scene)
     {
@@ -52,13 +52,16 @@ namespace gt4
 
     inline const char* studioViewSurfaceName(int selection)
     {
-        if (selection < 0) {
+        if (selection < 0)
+        {
             return "Default";
         }
-        if (selection == studioViewBlack) {
+        if (selection == studioViewBlack)
+        {
             return "Black";
         }
-        if (selection == studioViewWhite) {
+        if (selection == studioViewWhite)
+        {
             return "Pure White";
         }
         return studioViewPalettes[size_t(selection)].name;
@@ -66,10 +69,12 @@ namespace gt4
 
     inline uint32_t studioViewSurfaceColor(int selection)
     {
-        if (selection == studioViewBlack) {
+        if (selection == studioViewBlack)
+        {
             return 0;
         }
-        if (selection == studioViewWhite) {
+        if (selection == studioViewWhite)
+        {
             return 0xFFFFFF;
         }
         return studioViewPalettes[size_t(selection)].color;
@@ -85,14 +90,21 @@ namespace gt4
         bool reflections = true, shadows = true, vehicleReflections = true, inheritStudio = true;
         int reflectionQuality = 3;
         int floorQuality = -1, vehicleQuality = -1, inheritedFloorQuality = -1;
-        int showroomBackground=-1,showroomStyle=-1;
-        int floorReflectionQuality() const { return floorQuality < 0 ? (reflections ? reflectionQuality : 0) : floorQuality; }
-        int vehicleReflectionQuality() const { return vehicleQuality < 0 ? (vehicleReflections ? reflectionQuality : 0) : vehicleQuality; }
+        int showroomBackground = -1, showroomStyle = -1;
+        int floorReflectionQuality() const
+        {
+            return floorQuality < 0 ? (reflections ? reflectionQuality : 0) : floorQuality;
+        }
+        int vehicleReflectionQuality() const
+        {
+            return vehicleQuality < 0 ? (vehicleReflections ? reflectionQuality : 0) : vehicleQuality;
+        }
 
         const StudioViewPalette& lighting() const
         {
             static constexpr StudioViewPalette neutral{"White", 0xFFFFFF, 0x768CA3};
-            if (scene == StudioViewScene::Softbox || scene == StudioViewScene::Custom) {
+            if (scene == StudioViewScene::Softbox || scene == StudioViewScene::Custom)
+            {
                 return neutral;
             }
             return studioViewPalettes[size_t(std::clamp(palette, 0, int(studioViewPalettes.size()) - 1))];
@@ -101,9 +113,11 @@ namespace gt4
         void validate()
         {
             scene = StudioViewScene(std::clamp(int(scene), 0, int(studioViewSceneNames.size()) - 1));
-            floorQuality=std::clamp(floorQuality,-1,4);vehicleQuality=std::clamp(vehicleQuality,-1,4);
-            inheritedFloorQuality=std::clamp(inheritedFloorQuality,-1,4);
-            showroomBackground=std::clamp(showroomBackground,-1,studioBackgroundCount-1);showroomStyle=std::clamp(showroomStyle,-1,studioStyleCount-1);
+            floorQuality = std::clamp(floorQuality, -1, 4);
+            vehicleQuality = std::clamp(vehicleQuality, -1, 4);
+            inheritedFloorQuality = std::clamp(inheritedFloorQuality, -1, 4);
+            showroomBackground = std::clamp(showroomBackground, -1, studioBackgroundCount - 1);
+            showroomStyle = std::clamp(showroomStyle, -1, studioStyleCount - 1);
             palette = std::clamp(palette, 0, int(studioViewPalettes.size()) - 1);
             wallColor = std::clamp(wallColor, -1, studioViewWhite);
             floorColor = std::clamp(floorColor, -1, studioViewWhite);
@@ -129,17 +143,45 @@ namespace gt4
 
     inline constexpr double studioEntryDelay = 2.;
 
-    inline int studioBackdropCode(const StudioViewSettings& v,int style,int background) {
-        return v.inheritStudio&&(v.showroomStyle==2||(v.showroomStyle<0&&style==2))?3:v.inheritStudio?(v.showroomStyle==1||(v.showroomStyle<0&&style==1)?200:100+(v.showroomBackground<0?background:v.showroomBackground)):int(v.scene);
+    inline int studioBackdropCode(const StudioViewSettings& v, int style, int background)
+    {
+        return v.inheritStudio && (v.showroomStyle == 2 || (v.showroomStyle < 0 && style == 2)) ? 3
+               : v.inheritStudio ? (v.showroomStyle == 1 || (v.showroomStyle < 0 && style == 1)
+                                        ? 200
+                                        : 100 + (v.showroomBackground < 0 ? background : v.showroomBackground))
+                                 : int(v.scene);
     }
-    inline bool animatedStudioBackdrop(int code) {return code==100+DefaultBackground||code==200||code==1||code==2||code==3;}
-    inline std::vector<int> studioBackdropChoices(bool animated,bool hotUnlocked=true,bool pearlUnlocked=true) {
-        if(animated){std::vector<int> codes{100+DefaultBackground,200,1,2};if(hotUnlocked)codes.push_back(3);return codes;}
-        std::vector<int> codes;for(int i=1;i<studioBackgroundCount;++i)if(i!=PearlLavenderBackground||pearlUnlocked)codes.push_back(100+i);
-        codes.push_back(0);codes.push_back(4);return codes;
+    inline bool animatedStudioBackdrop(int code)
+    {
+        return code == 100 + DefaultBackground || code == 200 || code == 1 || code == 2 || code == 3;
     }
-    inline const char* studioBackdropName(int code) {return code==200?"Prologue":code>=100?studioBackgroundNames[size_t(code-100)]:studioViewSceneNames[size_t(code)];}
-    inline bool customizableStudioBackdrop(int code) {return code>=0&&code<4;}
+    inline std::vector<int> studioBackdropChoices(bool animated, bool hotUnlocked = true, bool pearlUnlocked = true)
+    {
+        if (animated)
+        {
+            std::vector<int> codes{100 + DefaultBackground, 200, 1, 2};
+            if (hotUnlocked)
+                codes.push_back(3);
+            return codes;
+        }
+        std::vector<int> codes;
+        for (int i = 1; i < studioBackgroundCount; ++i)
+            if (i != PearlLavenderBackground || pearlUnlocked)
+                codes.push_back(100 + i);
+        codes.push_back(0);
+        codes.push_back(4);
+        return codes;
+    }
+    inline const char* studioBackdropName(int code)
+    {
+        return code == 200   ? "Prologue"
+               : code >= 100 ? studioBackgroundNames[size_t(code - 100)]
+                             : studioViewSceneNames[size_t(code)];
+    }
+    inline bool customizableStudioBackdrop(int code)
+    {
+        return code >= 0 && code < 4;
+    }
     struct CinematicStudio
     {
         static constexpr double idleDelay = 150;
@@ -179,7 +221,8 @@ namespace gt4
 
         bool request(bool enter, bool automatic, double now)
         {
-            if (!std::isfinite(now) || (targetActive == enter && (active == enter || transitioning()))) {
+            if (!std::isfinite(now) || (targetActive == enter && (active == enter || transitioning())))
+            {
                 return false;
             }
             targetActive = active = enter;
@@ -189,7 +232,8 @@ namespace gt4
             began = lastClock = lastActivity = now;
             entryAudio = false;
             showroomCamera = false;
-            if (enter) {
+            if (enter)
+            {
                 hotspots = false;
                 motionBegan = backgroundBegan = now;
                 heldMotion = heldBackground = 0;
@@ -202,11 +246,13 @@ namespace gt4
 
         bool activity(double now)
         {
-            if (!std::isfinite(now)) {
+            if (!std::isfinite(now))
+            {
                 return false;
             }
             lastActivity = now;
-            if (automaticEntry && (active || targetActive)) {
+            if (automaticEntry && (active || targetActive))
+            {
                 request(false, false, now);
                 return true;
             }
@@ -215,14 +261,16 @@ namespace gt4
 
         void presented(double now)
         {
-            if (phase == StudioViewPhase::Black && blackPresented < 0 && std::isfinite(now)) {
+            if (phase == StudioViewPhase::Black && blackPresented < 0 && std::isfinite(now))
+            {
                 blackPresented = now;
             }
         }
 
         void step(double now, bool eligible)
         {
-            if (!std::isfinite(now)) {
+            if (!std::isfinite(now))
+            {
                 return;
             }
             now = std::max(lastClock, now);
@@ -231,7 +279,8 @@ namespace gt4
             settings.validate();
             syncBackground(now);
             zoom += (zoomTarget - zoom) * float(1 - std::exp(-std::min(dt, 1.) * 12));
-            if (!eligible) lastActivity = now;
+            if (!eligible)
+                lastActivity = now;
         }
 
         double elapsed(double now) const
@@ -253,7 +302,8 @@ namespace gt4
         void syncBackground(double now)
         {
             const bool freeze = paused && !settings.animate;
-            if (backgroundPaused != freeze) {
+            if (backgroundPaused != freeze)
+            {
                 heldBackground = backgroundElapsed(now);
                 backgroundBegan = now;
                 backgroundPaused = freeze;
@@ -291,10 +341,12 @@ namespace gt4
 
         void orbit(float dx, float dy, double now)
         {
-            if (!std::isfinite(dx) || !std::isfinite(dy) || std::abs(dx) + std::abs(dy) < .0001f) {
+            if (!std::isfinite(dx) || !std::isfinite(dy) || std::abs(dx) + std::abs(dy) < .0001f)
+            {
                 return;
             }
-            if (!paused) {
+            if (!paused)
+            {
                 toggle(now);
             }
             yawOffset = std::remainder(yawOffset + dx, fullTurn);
@@ -303,7 +355,8 @@ namespace gt4
 
         void wheel(float amount)
         {
-            if (std::isfinite(amount)) {
+            if (std::isfinite(amount))
+            {
                 zoomTarget = std::clamp(zoomTarget * std::exp(amount * .1f), .6f, 1.8f);
             }
         }

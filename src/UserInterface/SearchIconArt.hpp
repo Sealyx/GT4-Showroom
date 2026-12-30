@@ -7,11 +7,15 @@
 inline std::vector<uint32_t> magnifierPixels(unsigned size)
 {
     std::vector<uint32_t> pixels(size_t(size) * size);
-    for (unsigned y = 0; y < size; ++y) {
-        for (unsigned x = 0; x < size; ++x) {
+    for (unsigned y = 0; y < size; ++y)
+    {
+        for (unsigned x = 0; x < size; ++x)
+        {
             unsigned coverage = 0;
-            for (unsigned sy = 0; sy < 4; ++sy) {
-                for (unsigned sx = 0; sx < 4; ++sx) {
+            for (unsigned sy = 0; sy < 4; ++sy)
+            {
+                for (unsigned sx = 0; sx < 4; ++sx)
+                {
                     const float px = (x + (sx + .5f) * .25f) / size;
                     const float py = (y + (sy + .5f) * .25f) / size;
                     const float dx = px - .42f, dy = py - .42f;

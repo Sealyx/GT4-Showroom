@@ -28,20 +28,25 @@ namespace gt4
 
         bool readHead(const std::vector<uint8_t>& bytes)
         {
-            if (bytes.size() < 12) {
+            if (bytes.size() < 12)
+            {
                 return false;
             }
             const size_t count = size_t(bytes[4]) << 8 | bytes[5];
-            if (!count || count > (bytes.size() - 12) / 16) {
+            if (!count || count > (bytes.size() - 12) / 16)
+            {
                 return false;
             }
-            for (size_t i = 0; i < count; ++i) {
+            for (size_t i = 0; i < count; ++i)
+            {
                 const uint8_t* table = bytes.data() + 12 + i * 16;
-                if (std::memcmp(table, "head", 4)) {
+                if (std::memcmp(table, "head", 4))
+                {
                     continue;
                 }
                 const size_t offset = bigEndian(table + 8), length = bigEndian(table + 12);
-                if (length < head.size() || offset > bytes.size() || length > bytes.size() - offset) {
+                if (length < head.size() || offset > bytes.size() || length > bytes.size() - offset)
+                {
                     return false;
                 }
                 std::memcpy(head.data(), bytes.data() + offset, head.size());
@@ -52,25 +57,14 @@ namespace gt4
 
         static HFONT makeFont(const wchar_t* family, int em, int weight)
         {
-            return CreateFontW(-em,
-                               0,
-                               0,
-                               0,
-                               weight,
-                               FALSE,
-                               FALSE,
-                               FALSE,
-                               ANSI_CHARSET,
-                               OUT_TT_ONLY_PRECIS,
-                               CLIP_DEFAULT_PRECIS,
-                               ANTIALIASED_QUALITY,
-                               DEFAULT_PITCH,
-                               family);
+            return CreateFontW(-em, 0, 0, 0, weight, FALSE, FALSE, FALSE, ANSI_CHARSET, OUT_TT_ONLY_PRECIS,
+                               CLIP_DEFAULT_PRECIS, ANTIALIASED_QUALITY, DEFAULT_PITCH, family);
         }
 
         void releaseResource()
         {
-            if (resource) {
+            if (resource)
+            {
                 RemoveFontMemResourceEx(resource);
                 resource = nullptr;
             }
@@ -93,34 +87,41 @@ namespace gt4
             const auto native = assetPath(path);
             const DWORD attributes = GetFileAttributesW(native.c_str());
             if (path.empty() || family.empty() || attributes == INVALID_FILE_ATTRIBUTES ||
-                (attributes & FILE_ATTRIBUTE_DIRECTORY)) {
+                (attributes & FILE_ATTRIBUTE_DIRECTORY))
+            {
                 result = "font-file-unavailable";
                 error = attributes == INVALID_FILE_ATTRIBUTES ? GetLastError() : ERROR_INVALID_PARAMETER;
                 return false;
             }
             std::ifstream input(native, std::ios::binary | std::ios::ate);
             const auto size = input ? input.tellg() : std::streampos(-1);
-            if (size < 12 || uint64_t(size) > 16 * 1024 * 1024) {
+            if (size < 12 || uint64_t(size) > 16 * 1024 * 1024)
+            {
                 result = "font-file-size-or-read";
                 return false;
             }
             std::vector<uint8_t> bytes;
-            try {
+            try
+            {
                 bytes.resize(static_cast<size_t>(size));
-            } catch (const std::bad_alloc&) {
+            }
+            catch (const std::bad_alloc&)
+            {
                 result = "font-allocation-failed";
                 error = ERROR_NOT_ENOUGH_MEMORY;
                 return false;
             }
             input.seekg(0);
-            if (!input.read(reinterpret_cast<char*>(bytes.data()), std::streamsize(bytes.size())) || !readHead(bytes)) {
+            if (!input.read(reinterpret_cast<char*>(bytes.data()), std::streamsize(bytes.size())) || !readHead(bytes))
+            {
                 result = "font-data-invalid";
                 error = ERROR_BAD_FORMAT;
                 return false;
             }
             DWORD count = 0;
             resource = AddFontMemResourceEx(bytes.data(), DWORD(bytes.size()), nullptr, &count);
-            if (!resource || !count) {
+            if (!resource || !count)
+            {
                 error = GetLastError();
                 result = "font-registration-failed";
                 releaseResource();
@@ -128,14 +129,16 @@ namespace gt4
             }
             selected = family;
             HDC dc = CreateCompatibleDC(nullptr);
-            if (!dc) {
+            if (!dc)
+            {
                 result = "font-dc-failed";
                 releaseResource();
                 selected = L"Arial";
                 return false;
             }
             HFONT font = createFont(dc, 29);
-            if (font) {
+            if (font)
+            {
                 DeleteObject(font);
             }
             DeleteDC(dc);
@@ -145,14 +148,16 @@ namespace gt4
         HFONT createFont(HDC dc, int em)
         {
             HFONT font = makeFont(selected.c_str(), em, weight);
-            if (!font) {
+            if (!font)
+            {
                 result = "font-object-failed";
                 releaseResource();
                 selected = L"Arial";
                 return makeFont(selected.c_str(), em, weight);
             }
             const auto previous = SelectObject(dc, font);
-            if (!previous || previous == HGDI_ERROR) {
+            if (!previous || previous == HGDI_ERROR)
+            {
                 result = "font-selection-failed";
                 DeleteObject(font);
                 releaseResource();
@@ -169,14 +174,16 @@ namespace gt4
                 !resource || (GetFontData(dc, table, 0, realized.data(), DWORD(realized.size())) == realized.size() &&
                               realized == head);
             SelectObject(dc, previous);
-            if (resource && (!faceMatches || !dataMatches)) {
+            if (resource && (!faceMatches || !dataMatches))
+            {
                 result = faceMatches ? "font-data-substituted" : "font-family-substituted";
                 DeleteObject(font);
                 releaseResource();
                 selected = L"Arial";
                 return makeFont(selected.c_str(), em, weight);
             }
-            if (resource) {
+            if (resource)
+            {
                 result = "ready";
             }
             return font;

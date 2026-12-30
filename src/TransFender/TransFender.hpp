@@ -19,8 +19,8 @@ namespace gt4
         CarWash
     };
 
-    inline constexpr std::array<ShopPage, 4> shopSections{
-        ShopPage::CarWash, ShopPage::Suspension, ShopPage::Wheels, ShopPage::Components};
+    inline constexpr std::array<ShopPage, 4> shopSections{ShopPage::CarWash, ShopPage::Suspension, ShopPage::Wheels,
+                                                          ShopPage::Components};
 
     inline constexpr std::array<float, 4> shopIconX{.18f, .35f, .52f, .69f};
     inline constexpr std::array<float, 4> shopIconY{.62f, .68f, .73f, .77f};
@@ -34,24 +34,31 @@ namespace gt4
         int group, option;
     };
 
-    template <class Groups>
-    std::vector<ShopPart> shopParts(const Groups& groups, bool wheels)
+    template <class Groups> std::vector<ShopPart> shopParts(const Groups& groups, bool wheels)
     {
         constexpr std::array<int, 7> bodySlots{6, 44, 45, 0, 14, 8, 9};
         std::vector<ShopPart> parts;
-        const auto addSlot = [&](int slot) {
-            for (size_t group = 0; group < groups.size(); ++group) {
-                if (groups[group].slot == slot) {
-                    for (size_t option = 1; option < groups[group].options.size(); ++option) {
+        const auto addSlot = [&](int slot)
+        {
+            for (size_t group = 0; group < groups.size(); ++group)
+            {
+                if (groups[group].slot == slot)
+                {
+                    for (size_t option = 1; option < groups[group].options.size(); ++option)
+                    {
                         parts.push_back({int(group), int(option)});
                     }
                 }
             }
         };
-        if (wheels) {
+        if (wheels)
+        {
             addSlot(34);
-        } else {
-            for (int slot : bodySlots) {
+        }
+        else
+        {
+            for (int slot : bodySlots)
+            {
                 addSlot(slot);
             }
         }
@@ -76,8 +83,7 @@ namespace gt4
 
         float offset(double now, float height) const
         {
-            const float fraction = leaving < 0. ? 1.f - reveal(now)
-                                                : 1.f - from - smooth((now - leaving) / .22);
+            const float fraction = leaving < 0. ? 1.f - reveal(now) : 1.f - from - smooth((now - leaving) / .22);
             return fraction * height * .047f;
         }
 
@@ -95,7 +101,8 @@ namespace gt4
 
     inline const char* shopTitle(ShopPage page)
     {
-        switch (page) {
+        switch (page)
+        {
             case ShopPage::Wheels:
                 return "Wheels";
             case ShopPage::Components:
@@ -111,7 +118,8 @@ namespace gt4
 
     inline int shopPartPrice(int slot)
     {
-        switch (slot) {
+        switch (slot)
+        {
             case 34:
                 return 620;
             case 44:
@@ -131,7 +139,8 @@ namespace gt4
     inline std::string shopMoney(int amount)
     {
         std::string result = std::to_string(std::max(0, amount));
-        for (int pos = int(result.size()) - 3; pos > 0; pos -= 3) {
+        for (int pos = int(result.size()) - 3; pos > 0; pos -= 3)
+        {
             result.insert(size_t(pos), 1, ',');
         }
         return result;
@@ -179,7 +188,8 @@ namespace gt4
 
         void request(ShopPage next, double now)
         {
-            if (locked() || next == page) {
+            if (locked() || next == page)
+            {
                 return;
             }
             destination = next;
@@ -188,7 +198,8 @@ namespace gt4
             midpoint = false;
             stripDrag = liftDrag = false;
             transitionLength = transitionSeconds;
-            if (next == ShopPage::Wheels || next == ShopPage::Components || next == ShopPage::CarWash) {
+            if (next == ShopPage::Wheels || next == ShopPage::Components || next == ShopPage::CarWash)
+            {
                 transitionLength = 1.;
             }
             status.clear();
@@ -196,21 +207,26 @@ namespace gt4
 
         void step(double now)
         {
-            if (transitionStart >= 0.) {
+            if (transitionStart >= 0.)
+            {
                 const double elapsed = now - transitionStart;
-                if (!midpoint && elapsed >= transitionLength / 2.) {
+                if (!midpoint && elapsed >= transitionLength / 2.)
+                {
                     page = destination;
                     pageStart = now;
                     midpoint = true;
                 }
-                if (elapsed >= transitionLength) {
+                if (elapsed >= transitionLength)
+                {
                     transitionStart = -1.;
                 }
             }
-            if (partReview && review.finished(now)) {
+            if (partReview && review.finished(now))
+            {
                 partReview = false;
             }
-            if (washStart >= 0. && now - washStart >= washSeconds) {
+            if (washStart >= 0. && now - washStart >= washSeconds)
+            {
                 washStart = -1.;
                 washed = true;
                 status = "Wash complete. Texture-painted dirt may remain.";
@@ -219,7 +235,8 @@ namespace gt4
 
         float fade(double now) const
         {
-            if (transitionStart < 0.) {
+            if (transitionStart < 0.)
+            {
                 return 0.f;
             }
             const double age = now - transitionStart;
@@ -238,7 +255,8 @@ namespace gt4
 
         float washTurns(double now) const
         {
-            if (washStart < 0.) {
+            if (washStart < 0.)
+            {
                 return 0.f;
             }
             const double progress = std::clamp((now - washStart) / washSpinSeconds, 0., 1.);
@@ -249,7 +267,8 @@ namespace gt4
 
         float washProgress(double now) const
         {
-            if (washStart >= 0.) {
+            if (washStart >= 0.)
+            {
                 return float(std::clamp((now - washStart) / washSeconds, 0., 1.));
             }
             return washed ? 1.f : 0.f;

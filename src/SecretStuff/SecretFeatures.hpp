@@ -29,7 +29,8 @@ namespace gt4
         SecretFeaturesLayout(float w, float h, double age)
         {
             const float t = failSmooth(float((age - .10) / .55));
-            auto mix = [&](float a, float b) {
+            auto mix = [&](float a, float b)
+            {
                 return a + (b - a) * t;
             };
             scene = {mix(0, w * .0990f), mix(0, h * .2565f), mix(w, w * .4675f), mix(h, h * .4710f)};
@@ -45,11 +46,14 @@ namespace gt4
 
         int hit(float x, float y) const
         {
-            if (buttonAlpha < .99f) {
+            if (buttonAlpha < .99f)
+            {
                 return -1;
             }
-            for (int i = 0; i < 2; ++i) {
-                if (buttons[i].contains(x, y)) {
+            for (int i = 0; i < 2; ++i)
+            {
+                if (buttons[i].contains(x, y))
+                {
                     return i;
                 }
             }
@@ -84,7 +88,8 @@ namespace gt4
 
     inline FailureText failureText(FailureKind kind)
     {
-        switch (kind) {
+        switch (kind)
+        {
             case FailureKind::Wasted:
                 return {"Wasted", "YOU DIED"};
             case FailureKind::Busted:
@@ -151,15 +156,18 @@ namespace gt4
 
         SecretFeaturesChoice update(double dt, const SecretFeaturesInput& i, float w, float h)
         {
-            if (!active) {
+            if (!active)
+            {
                 return SecretFeaturesChoice::None;
             }
             age += std::clamp(dt, 0., .10);
-            if (!interactive()) {
+            if (!interactive())
+            {
                 return SecretFeaturesChoice::None;
             }
             const SecretFeaturesLayout l(w, h, age);
-            if (!pointerInitialized) {
+            if (!pointerInitialized)
+            {
                 pointerX = l.buttons[0].x + l.buttons[0].w * .5f;
                 pointerY = l.buttons[0].y + l.buttons[0].h * .5f;
                 pointerInitialized = true;
@@ -172,43 +180,54 @@ namespace gt4
             previousAccept = i.accept;
             previousBack = i.back;
             previousClick = i.click;
-            if (quarantine) {
-                if (!any) {
+            if (quarantine)
+            {
+                if (!any)
+                {
                     quarantine = false;
                 }
                 return SecretFeaturesChoice::None;
             }
-            if (i.mouseMoved) {
+            if (i.mouseMoved)
+            {
                 pointerX = std::clamp(i.mouseX, 0.f, w);
                 pointerY = std::clamp(i.mouseY, 0.f, h);
                 const int hit = l.hit(pointerX, pointerY);
-                if (hit >= 0) {
+                if (hit >= 0)
+                {
                     selected = hit;
                     docking = false;
                 }
             }
-            if (u || d || a || b) {
+            if (u || d || a || b)
+            {
                 docking = true;
-                if (u || d) {
+                if (u || d)
+                {
                     selected = 1 - selected;
                 }
             }
-            if (docking) {
+            if (docking)
+            {
                 const auto& r = l.buttons[selected];
                 const float blend = 1 - std::exp(-24.f * float(std::max(0., dt)));
                 pointerX += (r.x + r.w * .5f - pointerX) * blend;
                 pointerY += (r.y + r.h * .5f - pointerY) * blend;
             }
-            if (!ready()) {
+            if (!ready())
+            {
                 return SecretFeaturesChoice::None;
             }
-            if (b) {
+            if (b)
+            {
                 selected = 1;
                 accepted = true;
                 return SecretFeaturesChoice::Exit;
             }
-            if (a || (c && l.hit(pointerX, pointerY) >= 0)) {
-                if (c) {
+            if (a || (c && l.hit(pointerX, pointerY) >= 0))
+            {
+                if (c)
+                {
                     selected = l.hit(pointerX, pointerY);
                 }
                 accepted = true;
@@ -229,19 +248,19 @@ namespace gt4
     struct SecretFeaturesKnownPatches
     {
         template <size_t N>
-        static bool normalize(uint8_t* b,
-                              size_t size,
-                              size_t off,
-                              const std::array<uint8_t, N>& before,
+        static bool normalize(uint8_t* b, size_t size, size_t off, const std::array<uint8_t, N>& before,
                               const std::array<uint8_t, N>& after)
         {
-            if (off > size || N > size - off) {
+            if (off > size || N > size - off)
+            {
                 return false;
             }
-            if (!std::memcmp(b + off, before.data(), N)) {
+            if (!std::memcmp(b + off, before.data(), N))
+            {
                 return true;
             }
-            if (std::memcmp(b + off, after.data(), N)) {
+            if (std::memcmp(b + off, after.data(), N))
+            {
                 return false;
             }
             std::memcpy(b + off, before.data(), N);
@@ -287,7 +306,8 @@ namespace gt4
         static uint32_t hash(const uint8_t* b, size_t n)
         {
             uint32_t h = 2166136261u;
-            for (size_t i = 0; i < n; ++i) {
+            for (size_t i = 0; i < n; ++i)
+            {
                 h = (h ^ b[i]) * 16777619u;
             }
             return h;
@@ -295,10 +315,12 @@ namespace gt4
 
         static bool match(const uint8_t* b, size_t n)
         {
-            if (!b || n < bytes) {
+            if (!b || n < bytes)
+            {
                 return false;
             }
-            if (hash(b, bytes) == fnv) {
+            if (hash(b, bytes) == fnv)
+            {
                 return true;
             }
             std::array<uint8_t, bytes> normalized{};
@@ -326,13 +348,16 @@ namespace gt4
 
     inline size_t secretFeaturesArgumentEnd(const uint8_t* b, size_t n, size_t at, int count)
     {
-        for (int j = 0; j < count; ++j) {
-            if (at >= n) {
+        for (int j = 0; j < count; ++j)
+        {
+            if (at >= n)
+            {
                 return 0;
             }
             const unsigned t = b[at++];
             size_t size = 0;
-            switch (t) {
+            switch (t)
+            {
                 case 1:
                 case 6:
                     size = 4;
@@ -364,7 +389,8 @@ namespace gt4
                     size = 16;
                     break;
                 case 14:
-                    if (at >= n) {
+                    if (at >= n)
+                    {
                         return 0;
                     }
                     size = 1 + b[at];
@@ -372,7 +398,8 @@ namespace gt4
                 default:
                     return 0;
             }
-            if (size > n - at) {
+            if (size > n - at)
+            {
                 return 0;
             }
             at += size;
@@ -444,11 +471,14 @@ namespace gt4
 
         void suspended(uint64_t now)
         {
-            if (verified) {
-                if (touched) {
+            if (verified)
+            {
+                if (touched)
+                {
                     touched = now;
                 }
-                if (observed) {
+                if (observed)
+                {
                     observed = now;
                 }
             }
@@ -457,7 +487,8 @@ namespace gt4
         void expire(uint64_t now)
         {
             const uint64_t latest = std::max(touched, observed);
-            if (latest && now - latest > 500) {
+            if (latest && now - latest > 500)
+            {
                 stop();
             }
         }
@@ -466,15 +497,19 @@ namespace gt4
         {
             SecretFeaturesSkip out;
             if (!enabled || !assetsReady || !c.active || c.external || !c.isMission ||
-                std::memcmp(c.name.data(), "DSKOOL\0\0", 8)) {
+                std::memcmp(c.name.data(), "DSKOOL\0\0", 8))
+            {
                 return out;
             }
-            if (c.base != verifiedBase) {
-                if (c.base == rejectedBase) {
+            if (c.base != verifiedBase)
+            {
+                if (c.base == rejectedBase)
+                {
                     return out;
                 }
                 verified = SecretFeaturesProfile::match(c.mission, c.length);
-                if (!verified) {
+                if (!verified)
+                {
                     rejectedBase = c.base;
                     mismatch = true;
                     return out;
@@ -482,17 +517,20 @@ namespace gt4
                 verifiedBase = c.base;
                 mismatch = false;
             }
-            if (!verified || c.ip < c.base || c.ip - c.base + 2 > SecretFeaturesProfile::bytes) {
+            if (!verified || c.ip < c.base || c.ip - c.base + 2 > SecretFeaturesProfile::bytes)
+            {
                 return out;
             }
             observed = now;
             const size_t at = size_t(c.ip - c.base);
             const auto* b = c.mission;
             const uint16_t op = uint16_t(b[at] | unsigned(b[at + 1]) << 8) & 0x7FFF;
-            if (op == 0x0050 && at + 7 <= SecretFeaturesProfile::bytes && b[at + 2] == 1) {
+            if (op == 0x0050 && at + 7 <= SecretFeaturesProfile::bytes && b[at + 2] == 1)
+            {
                 int32_t target = 0;
                 std::memcpy(&target, b + at + 3, 4);
-                if (target == -31041) {
+                if (target == -31041)
+                {
                     state.reset();
                     latched = false;
                     owner = c.owner;
@@ -501,21 +539,28 @@ namespace gt4
                     recording = false;
                     ++recordSerial;
                 }
-                if (target == -32505) {
+                if (target == -32505)
+                {
                     recordStopped = true;
                     recording = false;
                 }
-                if (target == -int32_t(SecretFeaturesProfile::resultSub)) {
-                    if (c.score < 70 && c.test >= 1 && c.test <= 16 && c.leave == 0) {
+                if (target == -int32_t(SecretFeaturesProfile::resultSub))
+                {
+                    if (c.score < 70 && c.test >= 1 && c.test <= 16 && c.leave == 0)
+                    {
                         touched = now;
                         owner = c.owner;
-                        if (!latched) {
+                        if (!latched)
+                        {
                             state.begin(c.test);
                             latched = true;
                         }
-                    } else {
+                    }
+                    else
+                    {
                         testArmed = recordStopped = recording = false;
-                        if (state.active) {
+                        if (state.active)
+                        {
                             state.reset();
                             latched = false;
                             owner = 0;
@@ -524,12 +569,15 @@ namespace gt4
                 }
             }
             recording = testArmed && !recordStopped && !state.active && c.testRunning == 1 && c.leave == 0;
-            if (!state.active || owner != c.owner) {
+            if (!state.active || owner != c.owner)
+            {
                 return out;
             }
-            if (at >= SecretFeaturesProfile::resultSub && at < SecretFeaturesProfile::resultEnd) {
+            if (at >= SecretFeaturesProfile::resultSub && at < SecretFeaturesProfile::resultEnd)
+            {
                 int args = -1;
-                switch (op) {
+                switch (op)
+                {
                     case 0x0937:
                         args = 6;
                         break;
@@ -548,15 +596,18 @@ namespace gt4
                     default:
                         break;
                 }
-                if (args >= 0) {
+                if (args >= 0)
+                {
                     const size_t end = secretFeaturesArgumentEnd(b, SecretFeaturesProfile::bytes, at + 2, args);
-                    if (end) {
+                    if (end)
+                    {
                         out.consume = true;
                         out.next = end;
                     }
                 }
             }
-            if (at == SecretFeaturesProfile::choiceButton && op == 0x00E1) {
+            if (at == SecretFeaturesProfile::choiceButton && op == 0x00E1)
+            {
                 out.next = secretFeaturesArgumentEnd(b, SecretFeaturesProfile::bytes, at + 2, 2);
                 out.consume = out.next != 0;
                 out.compareFalse = out.consume;
@@ -566,10 +617,12 @@ namespace gt4
 
         template <class Write> bool choose(SecretFeaturesChoice choice, Write write)
         {
-            if (choice == SecretFeaturesChoice::None || !verified || !state.active || !state.accepted || !owner) {
+            if (choice == SecretFeaturesChoice::None || !verified || !state.active || !state.accepted || !owner)
+            {
                 return false;
             }
-            if (choice == SecretFeaturesChoice::Exit && !write(SecretFeaturesProfile::leaveGlobal, 2)) {
+            if (choice == SecretFeaturesChoice::Exit && !write(SecretFeaturesProfile::leaveGlobal, 2))
+            {
                 return false;
             }
             return write(SecretFeaturesProfile::confirmGlobal, 1);
@@ -577,7 +630,7 @@ namespace gt4
     };
 }
 
-#include "RuntimeModels.hpp"
+#include "../RuntimeModels.hpp"
 #include <windows.h>
 
 namespace gt4
@@ -593,7 +646,8 @@ namespace gt4
         {
             MEMORY_BASIC_INFORMATION i{};
             if (!VirtualQuery(reinterpret_cast<void*>(address), &i, sizeof(i)) || i.State != MEM_COMMIT ||
-                (i.Protect & (PAGE_GUARD | PAGE_NOACCESS))) {
+                (i.Protect & (PAGE_GUARD | PAGE_NOACCESS)))
+            {
                 return false;
             }
             const DWORD p = i.Protect & 255;
@@ -606,24 +660,29 @@ namespace gt4
         {
             const uintptr_t s = uintptr_t(self);
             c.owner = s;
-            if (!gta::reader(s + 8, c.name.data(), 8) || std::memcmp(c.name.data(), "DSKOOL\0\0", 8)) {
+            if (!gta::reader(s + 8, c.name.data(), 8) || std::memcmp(c.name.data(), "DSKOOL\0\0", 8))
+            {
                 return false;
             }
             uint8_t active = 0, external = 0, mission = 0;
             uintptr_t ip = 0;
             if (!gta::read(s + 0x10, c.base) || !gta::read(s + 0x14, ip) || ip < 2 || !gta::read(s + 0xC4, active) ||
-                !gta::read(s + 0xC7, external) || !gta::read(s + 0xDC, mission)) {
+                !gta::read(s + 0xC7, external) || !gta::read(s + 0xDC, mission))
+            {
                 return false;
             }
             c.active = active != 0;
             c.external = external != 0;
             c.isMission = mission != 0;
             c.ip = ip - 2;
-            if (!c.active || c.external || !c.isMission) {
+            if (!c.active || c.external || !c.isMission)
+            {
                 return false;
             }
-            if (c.base != copiedBase) {
-                if (!gta::reader(c.base, copy.data(), copy.size())) {
+            if (c.base != copiedBase)
+            {
+                if (!gta::reader(c.base, copy.data(), copy.size()))
+                {
                     return false;
                 }
                 copiedBase = c.base;
@@ -654,20 +713,24 @@ namespace gt4
 
         bool command(void* self, int command, uint64_t now)
         {
-            if (!script.enabled) {
+            if (!script.enabled)
+            {
                 return false;
             }
             if (command != 0x0050 && command != 0x00E1 && command != 0x0937 && command != 0x033E && command != 0x045A &&
-                command != 0x045B && command != 0x038D) {
+                command != 0x045B && command != 0x038D)
+            {
                 return false;
             }
             SecretFeaturesCommand c;
-            if (!snapshot(self, c)) {
+            if (!snapshot(self, c))
+            {
                 return false;
             }
             const size_t at = c.ip >= c.base ? size_t(c.ip - c.base) : copy.size();
             int args = 0;
-            switch (command) {
+            switch (command)
+            {
                 case 0x0050:
                     args = 1;
                     break;
@@ -692,31 +755,37 @@ namespace gt4
                 default:
                     return false;
             }
-            if (at + 2 > copy.size()) {
+            if (at + 2 > copy.size())
+            {
                 return false;
             }
             const size_t end = secretFeaturesArgumentEnd(copy.data(), copy.size(), at + 2, args);
             std::array<uint8_t, 256> live{};
             if (!end || end - at > live.size() || !gta::reader(c.ip, live.data(), end - at) ||
-                std::memcmp(live.data(), copy.data() + at, end - at)) {
+                std::memcmp(live.data(), copy.data() + at, end - at))
+            {
                 reset();
                 script.mismatch = true;
                 return false;
             }
-            if (!script.assetsReady) {
+            if (!script.assetsReady)
+            {
                 uiRequested = SecretFeaturesProfile::match(c.mission, c.length);
                 return false;
             }
             const auto skip = script.inspect(c, now);
-            if (!skip.consume) {
+            if (!skip.consume)
+            {
                 return false;
             }
             const uintptr_t next = c.base + skip.next;
-            if (!writable(uintptr_t(self) + 0x14, sizeof(uintptr_t))) {
+            if (!writable(uintptr_t(self) + 0x14, sizeof(uintptr_t)))
+            {
                 return false;
             }
             std::memcpy(static_cast<uint8_t*>(self) + 0x14, &next, sizeof(next));
-            if (skip.compareFalse) {
+            if (skip.compareFalse)
+            {
                 reinterpret_cast<void(__thiscall*)(void*, bool)>(0x4859D0)(self, false);
             }
             return true;
@@ -725,27 +794,32 @@ namespace gt4
         bool choose(SecretFeaturesChoice choice)
         {
             if (!script.state.active || !writable(globals + SecretFeaturesProfile::leaveGlobal, sizeof(int)) ||
-                !writable(globals + SecretFeaturesProfile::confirmGlobal, sizeof(int))) {
+                !writable(globals + SecretFeaturesProfile::confirmGlobal, sizeof(int)))
+            {
                 return false;
             }
             SecretFeaturesCommand c;
             if (!snapshot(reinterpret_cast<void*>(script.ownerAddress()), c) || !script.owns(c.owner, c.base) ||
                 !gta::reader(c.base, copy.data(), copy.size()) ||
                 !SecretFeaturesProfile::match(copy.data(), copy.size()) || c.test != script.state.test ||
-                c.score >= 70 || c.leave != 0) {
+                c.score >= 70 || c.leave != 0)
+            {
                 return false;
             }
-            return script.choose(choice, [&](size_t offset, int value) {
-                if (!writable(globals + offset, sizeof(value))) {
-                    return false;
-                }
-                std::memcpy(reinterpret_cast<void*>(globals + offset), &value, sizeof(value));
-                return true;
-            });
+            return script.choose(choice,
+                                 [&](size_t offset, int value)
+                                 {
+                                     if (!writable(globals + offset, sizeof(value)))
+                                     {
+                                         return false;
+                                     }
+                                     std::memcpy(reinterpret_cast<void*>(globals + offset), &value, sizeof(value));
+                                     return true;
+                                 });
         }
     };
 }
-#include "Renderer.hpp"
+#include "../Rendering/Renderer.hpp"
 
 #include "../UserInterface/ResultButtonArt.hpp"
 
@@ -763,7 +837,8 @@ namespace gt4
         {
             const auto& profile = selected ? resultButtonGold : resultButtonGray;
             const float radius = std::min(b.h * .5f, b.w * .5f);
-            for (size_t y = 0; y < profile.size(); ++y) {
+            for (size_t y = 0; y < profile.size(); ++y)
+            {
                 const float t = (float(y) + .5f) / float(profile.size()), dy = b.h * (t - .5f);
                 const float inset = radius - std::sqrt(std::max(0.f, radius * radius - dy * dy));
                 const float top = b.y + b.h * float(y) / float(profile.size()),
@@ -794,7 +869,8 @@ namespace gt4
 
         void releaseScene()
         {
-            if (scene) {
+            if (scene)
+            {
                 scene->Release();
             }
             scene = nullptr;
@@ -806,29 +882,28 @@ namespace gt4
 
         bool captureWorld(IDirect3DDevice9* d, uint64_t frame)
         {
-            if (!d || capturedFrame == frame) {
+            if (!d || capturedFrame == frame)
+            {
                 return cleanWorld && capturedFrame == frame;
             }
             cleanWorld = false;
             IDirect3DSurface9* current = nullptr;
-            if (FAILED(d->GetRenderTarget(0, &current))) {
+            if (FAILED(d->GetRenderTarget(0, &current)))
+            {
                 return false;
             }
             D3DSURFACE_DESC desc{};
-            if (FAILED(current->GetDesc(&desc)) || !desc.Width || !desc.Height) {
+            if (FAILED(current->GetDesc(&desc)) || !desc.Width || !desc.Height)
+            {
                 current->Release();
                 return false;
             }
-            if (!scene || width != desc.Width || height != desc.Height || sceneFormat != desc.Format) {
+            if (!scene || width != desc.Width || height != desc.Height || sceneFormat != desc.Format)
+            {
                 releaseScene();
-                if (FAILED(d->CreateTexture(desc.Width,
-                                            desc.Height,
-                                            1,
-                                            D3DUSAGE_RENDERTARGET,
-                                            desc.Format,
-                                            D3DPOOL_DEFAULT,
-                                            &scene,
-                                            nullptr))) {
+                if (FAILED(d->CreateTexture(desc.Width, desc.Height, 1, D3DUSAGE_RENDERTARGET, desc.Format,
+                                            D3DPOOL_DEFAULT, &scene, nullptr)))
+                {
                     current->Release();
                     return false;
                 }
@@ -837,7 +912,8 @@ namespace gt4
                 sceneFormat = desc.Format;
             }
             IDirect3DSurface9* copy = nullptr;
-            if (FAILED(scene->GetSurfaceLevel(0, &copy))) {
+            if (FAILED(scene->GetSurfaceLevel(0, &copy)))
+            {
                 current->Release();
                 return false;
             }
@@ -860,24 +936,29 @@ namespace gt4
 
         bool draw(IDirect3DDevice9* d, Renderer& r, const SecretFeaturesState& s, uint64_t frame)
         {
-            if (!d || !s.active || !hasWorld(frame) || drawnFrame == frame) {
+            if (!d || !s.active || !hasWorld(frame) || drawnFrame == frame)
+            {
                 return false;
             }
             RenderTargets targets(d);
-            if (!targets.valid()) {
+            if (!targets.valid())
+            {
                 return false;
             }
             r.ensureUiAssets(d);
-            if (!r.uiTextReady()) {
+            if (!r.uiTextReady())
+            {
                 return false;
             }
             const auto vp = targets.view();
             IDirect3DTexture9* shown = scene;
             IDirect3DStateBlock9* saved = nullptr;
-            if (FAILED(d->CreateStateBlock(D3DSBT_ALL, &saved)) || !saved) {
+            if (FAILED(d->CreateStateBlock(D3DSBT_ALL, &saved)) || !saved)
+            {
                 return false;
             }
-            if (FAILED(saved->Capture()) || !targets.isolate()) {
+            if (FAILED(saved->Capture()) || !targets.isolate())
+            {
                 saved->Release();
                 return false;
             }
@@ -919,46 +1000,30 @@ namespace gt4
             r.rect(d, 0, 0, w, h, 0xFF000000);
             r.rect(d, l.scene.x, l.scene.y, l.scene.w, l.scene.h, 0xFFFFFFFF, shown);
             const float maxWidth = std::min(w * .34f, w - l.word.x - w * .035f);
-            r.label(d,
-                    words.label,
-                    l.label.x,
-                    l.label.y,
-                    r.fitted(words.label, l.label.h, maxWidth, true),
-                    l.labelAlpha,
-                    false,
-                    0,
-                    true);
-            r.text(d,
-                   words.word,
-                   l.word.x,
-                   l.word.y,
-                   r.fitted(words.word, l.word.h, maxWidth, true),
-                   color(0xFFFFFF, l.wordAlpha),
-                   false,
-                   0,
-                   true);
-            if (s.interactive()) {
-                for (int n = 0; n < 2; ++n) {
+            r.label(d, words.label, l.label.x, l.label.y, r.fitted(words.label, l.label.h, maxWidth, true),
+                    l.labelAlpha, false, 0, true);
+            r.text(d, words.word, l.word.x, l.word.y, r.fitted(words.word, l.word.h, maxWidth, true),
+                   color(0xFFFFFF, l.wordAlpha), false, 0, true);
+            if (s.interactive())
+            {
+                for (int n = 0; n < 2; ++n)
+                {
                     const auto& b = l.buttons[n];
                     button(d, r, b, n == s.selected, l.buttonAlpha);
-                    r.text(d,
-                           n ? "EXIT" : "RETRY",
-                           b.x + b.w * .5f,
-                           b.y + b.h * .22f,
+                    r.text(d, n ? "EXIT" : "RETRY", b.x + b.w * .5f, b.y + b.h * .22f,
                            r.fitted(n ? "EXIT" : "RETRY", l.buttonTextHeight, b.w * .82f, true),
-                           color(0x101010, l.buttonAlpha),
-                           true,
-                           0,
-                           true);
+                           color(0x101010, l.buttonAlpha), true, 0, true);
                 }
-                if (l.buttonAlpha > .01f) {
+                if (l.buttonAlpha > .01f)
+                {
                     r.cursor(d, s.pointerX, s.pointerY, h / 720.f, l.buttonAlpha);
                 }
             }
             saved->Apply();
             const bool restored = targets.restore();
             saved->Release();
-            if (!restored) {
+            if (!restored)
+            {
                 return false;
             }
             drawnFrame = frame;
@@ -981,7 +1046,6 @@ namespace gt4
         return {GetPrivateProfileIntW(L"SecretFeatures", L"Enabled", 1, ini.c_str()) != 0};
     }
 }
-
 
 namespace gt4
 {
@@ -1012,12 +1076,14 @@ namespace gt4
 
         bool observe(uint8_t nativeState, uint32_t stamp, bool enabled, uint64_t now)
         {
-            if (!enabled || (nativeState != 1 && nativeState != 2)) {
+            if (!enabled || (nativeState != 1 && nativeState != 2))
+            {
                 reset();
                 return false;
             }
             const auto kind = nativeState == 1 ? FailureKind::Wasted : FailureKind::Busted;
-            if ((!view.active && !resuming) || !matches(nativeState, stamp)) {
+            if ((!view.active && !resuming) || !matches(nativeState, stamp))
+            {
                 reset();
                 view.begin(1, kind);
                 event = stamp;
@@ -1038,7 +1104,8 @@ namespace gt4
         void present(uint64_t now, bool ok)
         {
             drawn = ok;
-            if (ok) {
+            if (ok)
+            {
                 presented = now;
             }
         }

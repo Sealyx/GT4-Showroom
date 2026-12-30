@@ -6,7 +6,7 @@
 #include <random>
 #include <vector>
 #include "ModelFilter.hpp"
-#include "SecretUnlocks.hpp"
+#include "SecretStuff/SecretUnlocks.hpp"
 #include "TuningPlan.hpp"
 
 namespace gt4
@@ -51,8 +51,10 @@ namespace gt4
 
     template <class E> bool prizeTuner(const E& entry)
     {
-        for (const auto& tuner : prizeTuners) {
-            if (entry.id == tuner.id && entry.modelKey == modelNameKey(tuner.model)) {
+        for (const auto& tuner : prizeTuners)
+        {
+            if (entry.id == tuner.id && entry.modelKey == modelNameKey(tuner.model))
+            {
                 return true;
             }
         }
@@ -63,20 +65,24 @@ namespace gt4
     PrizePlan rollPrize(const std::vector<E>& entries, std::mt19937& random, const SecretUnlocksConfig& config)
     {
         std::vector<size_t> available;
-        for (size_t i = 0; i < entries.size(); ++i) {
-            if (config.matches(entries[i])) {
+        for (size_t i = 0; i < entries.size(); ++i)
+        {
+            if (config.matches(entries[i]))
+            {
                 available.push_back(i);
             }
         }
-        if (available.empty()) {
+        if (available.empty())
+        {
             return {};
         }
-        auto pick = [&](int n) {
+        auto pick = [&](int n)
+        {
             return std::uniform_int_distribution<int>(0, n - 1)(random);
         };
         const auto& e = entries[available[size_t(pick(int(available.size())))]];
-        static constexpr int wheels[] = {
-            1025, 1073, 1074, 1075, 1076, 1077, 1078, 1079, 1080, 1081, 1082, 1083, 1084, 1085, 1096, 1097, 1098};
+        static constexpr int wheels[] = {1025, 1073, 1074, 1075, 1076, 1077, 1078, 1079, 1080,
+                                         1081, 1082, 1083, 1084, 1085, 1096, 1097, 1098};
         PrizePlan result;
         result.id = e.id;
         result.style = pick(2);
@@ -97,8 +103,10 @@ namespace gt4
         parseModelTokens("560,562,561,565,559", config.models);
         config.enableAbilities = true;
         std::vector<E> tuners;
-        for (const auto& entry : entries) {
-            if (prizeTuner(entry)) {
+        for (const auto& entry : entries)
+        {
+            if (prizeTuner(entry))
+            {
                 tuners.push_back(entry);
             }
         }
@@ -122,20 +130,25 @@ namespace gt4
     inline std::vector<int> prizeParts(const PrizePlan& plan)
     {
         std::vector<int> result;
-        if (!plan.modkit) {
+        if (!plan.modkit)
+        {
             return result;
         }
-        if (plan.kitResolved) {
+        if (plan.kitResolved)
+        {
             return plan.upgrades;
         }
-        for (const auto& body : prizeBodies) {
-            if (body.id == plan.id) {
+        for (const auto& body : prizeBodies)
+        {
+            if (body.id == plan.id)
+            {
                 const auto& parts = plan.style ? body.xflow : body.alien;
                 result.assign(parts.begin(), parts.end());
                 break;
             }
         }
-        if (result.empty()) {
+        if (result.empty())
+        {
             return result;
         }
         result.insert(result.end(), {1010, 1086, 1087, plan.wheel});
@@ -158,8 +171,7 @@ namespace gt4
         float center, wing, edge;
 
         PrizeBackdrop(float width, float height)
-            : center(std::min(width, height * 4 / 3)),
-              wing((width - center) * .5f),
+            : center(std::min(width, height * 4 / 3)), wing((width - center) * .5f),
               edge(std::min(.19f, wing / std::max(1.f, center)))
         {
         }
@@ -201,29 +213,37 @@ namespace gt4
     inline float prizeRevealValue(double time, float PrizeRevealKey::* field)
     {
         const auto& k = prizeRevealKeys;
-        if (time <= k.front().time) {
+        if (time <= k.front().time)
+        {
             return k.front().*field;
         }
-        if (time >= k.back().time) {
+        if (time >= k.back().time)
+        {
             return k.back().*field;
         }
-        auto slope = [&](size_t i) {
-            if (i == 0) {
+        auto slope = [&](size_t i)
+        {
+            if (i == 0)
+            {
                 return float((k[1].*field - k[0].*field) / (k[1].time - k[0].time));
             }
-            if (i + 1 == k.size()) {
+            if (i + 1 == k.size())
+            {
                 return 0.f;
             }
             const double a = k[i].time - k[i - 1].time, b = k[i + 1].time - k[i].time;
             const float u = float((k[i].*field - k[i - 1].*field) / a), v = float((k[i + 1].*field - k[i].*field) / b);
-            if (u * v <= 0) {
+            if (u * v <= 0)
+            {
                 return 0.f;
             }
             const double w1 = 2 * b + a, w2 = b + 2 * a;
             return float((w1 + w2) / (w1 / u + w2 / v));
         };
-        for (size_t i = 1; i < k.size(); ++i) {
-            if (time <= k[i].time) {
+        for (size_t i = 1; i < k.size(); ++i)
+        {
+            if (time <= k[i].time)
+            {
                 const auto& a = k[i - 1];
                 const auto& b = k[i];
                 const float h = float(b.time - a.time), u = float((time - a.time) / h), u2 = u * u, u3 = u2 * u;
@@ -239,8 +259,7 @@ namespace gt4
     {
         const double age = std::isfinite(time) ? std::max(0., time) : 0;
         return {3.14159265358979323846f + float(std::max(0., age - 5.85)) * float(6.28318530717958647692 / 20.4),
-                prizeRevealValue(age, &PrizeRevealKey::zoom),
-                prizeRevealValue(age, &PrizeRevealKey::visibility),
+                prizeRevealValue(age, &PrizeRevealKey::zoom), prizeRevealValue(age, &PrizeRevealKey::visibility),
                 prizeRevealValue(age, &PrizeRevealKey::centerY)};
     }
 
@@ -263,7 +282,8 @@ namespace gt4
 
         void step(double delta)
         {
-            if (std::isfinite(delta)) {
+            if (std::isfinite(delta))
+            {
                 elapsed = std::clamp(elapsed + std::max(0., delta), 0., interval);
             }
         }
@@ -281,18 +301,22 @@ namespace gt4
 
     template <class Read, class Write> void applyPrizeAbility(PrizeAbility ability, Read read, Write write)
     {
-        if (ability == PrizeAbility::None) {
+        if (ability == PrizeAbility::None)
+        {
             return;
         }
         const uint32_t flags = uint32_t(read(0x40, true));
-        if (ability == PrizeAbility::Proof) {
+        if (ability == PrizeAbility::Proof)
+        {
             write(0x40, double(flags | 0x00840000u), true);
             return;
         }
         write(0x40, double(flags | 1u), true);
-        for (const auto& item : std::array<std::pair<size_t, double>, 3>{{{0x8C, 3.0}, {0x90, 2.0}, {0xA0, 3.0}}}) {
+        for (const auto& item : std::array<std::pair<size_t, double>, 3>{{{0x8C, 3.0}, {0x90, 2.0}, {0xA0, 3.0}}})
+        {
             const double value = read(item.first, false);
-            if (std::isfinite(value) && value > 0 && value < 1e9) {
+            if (std::isfinite(value) && value > 0 && value < 1e9)
+            {
                 write(item.first, value * item.second, false);
             }
         }

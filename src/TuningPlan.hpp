@@ -17,14 +17,17 @@ namespace gt4
     {
         std::map<int, std::vector<int>> groups;
         std::set<int> seen;
-        for (const auto& o : options) {
-            if (o.id >= 0 && o.slot >= 0 && o.slot < 128 && seen.insert(o.id).second) {
+        for (const auto& o : options)
+        {
+            if (o.id >= 0 && o.slot >= 0 && o.slot < 128 && seen.insert(o.id).second)
+            {
                 groups[o.slot].push_back(o.id);
             }
         }
         std::mt19937 rng(serial ^ 0x4B495431u);
         std::vector<int> result;
-        for (const auto& group : groups) {
+        for (const auto& group : groups)
+        {
             const auto& choices = group.second;
             const size_t choice = group.first == 34 || choices.size() != 2
                                       ? std::uniform_int_distribution<size_t>(0, choices.size() - 1)(rng)

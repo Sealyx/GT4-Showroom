@@ -14,7 +14,8 @@ namespace gt4
 
     inline const char* prizeStageName(PrizeStage stage)
     {
-        switch (stage) {
+        switch (stage)
+        {
             case PrizeStage::Model:
                 return "vehicle";
             case PrizeStage::Upgrades:
@@ -42,11 +43,14 @@ namespace gt4
     inline std::vector<int> prizeDependencies(const PrizePlan& plan)
     {
         auto result = prizeParts(plan);
-        if (plan.kitResolved) {
+        if (plan.kitResolved)
+        {
             return result;
         }
-        for (const auto& pair : prizeSkirtPairs) {
-            if (std::find(result.begin(), result.end(), pair.first) != result.end()) {
+        for (const auto& pair : prizeSkirtPairs)
+        {
+            if (std::find(result.begin(), result.end(), pair.first) != result.end())
+            {
                 result.push_back(pair.second);
             }
         }
@@ -57,26 +61,33 @@ namespace gt4
     {
         PrizeStreamReport report;
         report.missing = plan.id;
-        if (!plan) {
+        if (!plan)
+        {
             return report;
         }
         backend.queueModel(plan.id);
-        if (!backend.modelReady(plan.id)) {
+        if (!backend.modelReady(plan.id))
+        {
             return report;
         }
         const auto parts = prizeDependencies(plan);
         report.total = int(parts.size());
         report.missing = -1;
-        for (int id : parts) {
-            if (!backend.validUpgrade(id)) {
+        for (int id : parts)
+        {
+            if (!backend.validUpgrade(id))
+            {
                 report.stage = PrizeStage::Invalid;
                 report.missing = id;
                 return report;
             }
             backend.queueUpgrade(id);
-            if (backend.upgradeReady(id)) {
+            if (backend.upgradeReady(id))
+            {
                 ++report.loaded;
-            } else if (report.missing < 0) {
+            }
+            else if (report.missing < 0)
+            {
                 report.missing = id;
             }
         }
@@ -94,16 +105,19 @@ namespace gt4
 
         bool shouldFlush(const PrizePlan& plan, const PrizeStreamReport& report)
         {
-            if (id != plan.id || serial != plan.serial) {
+            if (id != plan.id || serial != plan.serial)
+            {
                 id = plan.id;
                 serial = plan.serial;
                 flushed = 0;
             }
-            if (report.ready() || report.stage == PrizeStage::Invalid) {
+            if (report.ready() || report.stage == PrizeStage::Invalid)
+            {
                 return false;
             }
             const unsigned bit = 1u << unsigned(report.stage);
-            if (flushed & bit) {
+            if (flushed & bit)
+            {
                 return false;
             }
             flushed |= bit;

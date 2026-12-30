@@ -14,7 +14,8 @@ namespace modding
             wchar_t name[80]{};
             std::swprintf(name, 80, L"Local\\GTA-SA-Native-Hook-Install-%lu", GetCurrentProcessId());
             mutex = CreateMutexW(nullptr, FALSE, name);
-            if (mutex) {
+            if (mutex)
+            {
                 const DWORD result = WaitForSingleObject(mutex, 5000);
                 acquired = result == WAIT_OBJECT_0 || result == WAIT_ABANDONED;
             }
@@ -22,8 +23,10 @@ namespace modding
 
         ~InstallLock()
         {
-            if (mutex) {
-                if (acquired) {
+            if (mutex)
+            {
+                if (acquired)
+                {
                     ReleaseMutex(mutex);
                 }
                 CloseHandle(mutex);

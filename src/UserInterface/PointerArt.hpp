@@ -26,7 +26,8 @@ namespace gt4
 
     inline float thumbnailPulse(double elapsed)
     {
-        if (!std::isfinite(elapsed)) {
+        if (!std::isfinite(elapsed))
+        {
             elapsed = 0;
         }
         const double phase = std::fmod(std::max(0., elapsed), 1.2) / 1.2;

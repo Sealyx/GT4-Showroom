@@ -9,8 +9,10 @@ namespace gt4::prizeNative
     inline int extended16(const void* address)
     {
         using Get = int(__cdecl*)(const void*);
-        if (auto lib = GetModuleHandleW(L"$fastman92limitAdjuster.asi")) {
-            if (auto get = reinterpret_cast<Get>(GetProcAddress(lib, "GetExtendedIDfrom16bitBefore"))) {
+        if (auto lib = GetModuleHandleW(L"$fastman92limitAdjuster.asi"))
+        {
+            if (auto get = reinterpret_cast<Get>(GetProcAddress(lib, "GetExtendedIDfrom16bitBefore")))
+            {
                 return get(address);
             }
         }
@@ -46,7 +48,8 @@ namespace gt4::prizeNative
 
     inline int pairFor(int id)
     {
-        if (id < 0 || id > 32767) {
+        if (id < 0 || id > 32767)
+        {
             return -1;
         }
         return reinterpret_cast<int16_t(__thiscall*)(void*, int16_t)>(0x4C74D0)(reinterpret_cast<void*>(0xB4E6D8),
@@ -56,10 +59,13 @@ namespace gt4::prizeNative
     inline std::vector<int> dependencies(const PrizePlan& plan)
     {
         auto ids = prizeDependencies(plan);
-        if (plan.kitResolved) {
-            for (int id : plan.upgrades) {
+        if (plan.kitResolved)
+        {
+            for (int id : plan.upgrades)
+            {
                 const int other = pairFor(id);
-                if (other >= 0 && std::find(ids.begin(), ids.end(), other) == ids.end()) {
+                if (other >= 0 && std::find(ids.begin(), ids.end(), other) == ids.end())
+                {
                     ids.push_back(other);
                 }
             }
@@ -69,20 +75,25 @@ namespace gt4::prizeNative
 
     inline int paintTxd(const PrizePlan& plan)
     {
-        if (!plan.enablePaintjob) {
+        if (!plan.enablePaintjob)
+        {
             return -1;
         }
-        if (plan.paintResolved) {
+        if (plan.paintResolved)
+        {
             return plan.remapTxd;
         }
         void* mi = gta::modelInfo(plan.id);
-        if (!game::vehicleInfo(mi)) {
+        if (!game::vehicleInfo(mi))
+        {
             return -1;
         }
         std::vector<int> remaps;
-        for (int i = 0; i < 4; ++i) {
+        for (int i = 0; i < 4; ++i)
+        {
             const int id = extended16(static_cast<uint8_t*>(mi) + 0x2FA + i * 2);
-            if (id >= 0 && validTxdSlot(id)) {
+            if (id >= 0 && validTxdSlot(id))
+            {
                 remaps.push_back(id);
             }
         }
@@ -93,36 +104,47 @@ namespace gt4::prizeNative
     {
         std::vector<TuningOption> options;
         std::set<int> seen;
-        auto add = [&](int id, bool wheelOnly = false) {
+        auto add = [&](int id, bool wheelOnly = false)
+        {
             void* part = gta::modelInfo(id);
             uint16_t flags = 0;
-            if (!part || !gta::read(uintptr_t(part) + 0x12, flags)) {
+            if (!part || !gta::read(uintptr_t(part) + 0x12, flags))
+            {
                 return;
             }
             const int slot = tuningSlot(flags);
-            if (slot < 0 || (wheelOnly && slot != 34) || !seen.insert(id).second) {
+            if (slot < 0 || (wheelOnly && slot != 34) || !seen.insert(id).second)
+            {
                 return;
             }
             options.push_back({id, slot, tuningEffect(slot)});
         };
-        for (int i = 0; i < 18; ++i) {
+        for (int i = 0; i < 18; ++i)
+        {
             add(extended16(static_cast<uint8_t*>(mi) + 0x2D6 + i * 2));
         }
-        const auto addWheelSet = [&](int set) {
+        const auto addWheelSet = [&](int set)
+        {
             const int count = reinterpret_cast<int(__cdecl*)(int)>(0x4C8740)(set);
-            if (count <= 0 || count > 256) {
+            if (count <= 0 || count > 256)
+            {
                 return;
             }
-            for (int i = 0; i < count; ++i) {
+            for (int i = 0; i < count; ++i)
+            {
                 add(reinterpret_cast<int(__cdecl*)(int, int)>(0x4C8750)(set, i), true);
             }
         };
         const uint8_t wheelClass = game::field<uint8_t>(mi, 0x4F);
-        if (allWheels && game::field<int32_t>(mi, 0x3C) == 0) {
-            for (int set = 0; set < 3; ++set) {
+        if (allWheels && game::field<int32_t>(mi, 0x3C) == 0)
+        {
+            for (int set = 0; set < 3; ++set)
+            {
                 addWheelSet(set);
             }
-        } else if (wheelClass >= 1 && wheelClass <= 4) {
+        }
+        else if (wheelClass >= 1 && wheelClass <= 4)
+        {
             addWheelSet(wheelClass - 1);
         }
         return options;
@@ -130,31 +152,40 @@ namespace gt4::prizeNative
 
     inline bool configure(PrizePlan& plan)
     {
-        if (!gta::modelReady(plan.id)) {
+        if (!gta::modelReady(plan.id))
+        {
             return false;
         }
         void* mi = gta::modelInfo(plan.id);
-        if (!game::vehicleInfo(mi)) {
+        if (!game::vehicleInfo(mi))
+        {
             return false;
         }
-        if (!plan.kitResolved) {
-            if (plan.modkit) {
+        if (!plan.kitResolved)
+        {
+            if (plan.modkit)
+            {
                 plan.upgrades = chooseTuning(compatible(mi), plan.serial, plan.style);
             }
             plan.kitResolved = true;
         }
-        if (!plan.paintResolved) {
+        if (!plan.paintResolved)
+        {
             plan.remapTxd = -1;
-            if (plan.enablePaintjob) {
+            if (plan.enablePaintjob)
+            {
                 int count = 0;
                 std::array<std::pair<int, int>, 4> remaps{};
-                for (int i = 0; i < 4; ++i) {
+                for (int i = 0; i < 4; ++i)
+                {
                     const int id = extended16(static_cast<uint8_t*>(mi) + 0x2FA + i * 2);
-                    if (id >= 0 && validTxdSlot(id)) {
+                    if (id >= 0 && validTxdSlot(id))
+                    {
                         remaps[size_t(count++)] = {i, id};
                     }
                 }
-                if (count) {
+                if (count)
+                {
                     const auto choice = remaps[size_t(plan.paintjob % count)];
                     plan.paintjob = choice.first;
                     plan.remapTxd = choice.second;
@@ -169,10 +200,12 @@ namespace gt4::prizeNative
 
     template <class AddRef, class Request> bool queueTxdWith(int id, AddRef addRef, Request request)
     {
-        if (!validTxdSlot(id)) {
+        if (!validTxdSlot(id))
+        {
             return false;
         }
-        if (heldTxds.insert(id).second) {
+        if (heldTxds.insert(id).second)
+        {
             addRef(id);
         }
         request(id, prizeStreamingFlags);
@@ -181,8 +214,10 @@ namespace gt4::prizeNative
 
     template <class RemoveRef> void releaseTxdsWith(RemoveRef removeRef)
     {
-        for (int id : heldTxds) {
-            if (validTxdSlot(id)) {
+        for (int id : heldTxds)
+        {
+            if (validTxdSlot(id))
+            {
                 removeRef(id);
             }
         }
@@ -192,15 +227,18 @@ namespace gt4::prizeNative
     inline void holdModel(int id)
     {
         void* mi = gta::modelInfo(id);
-        if (mi && gta::modelReady(id) && heldModels.insert(id).second) {
+        if (mi && gta::modelReady(id) && heldModels.insert(id).second)
+        {
             reinterpret_cast<void(__thiscall*)(void*)>(0x4C4BA0)(mi);
         }
     }
 
     inline void release()
     {
-        for (int id : heldModels) {
-            if (void* mi = gta::modelInfo(id)) {
+        for (int id : heldModels)
+        {
+            if (void* mi = gta::modelInfo(id))
+            {
                 reinterpret_cast<void(__thiscall*)(void*)>(0x4C4BB0)(mi);
             }
         }
@@ -242,8 +280,7 @@ namespace gt4::prizeNative
 
         void queueTxd(int id)
         {
-            queueTxdWith(id,
-                         reinterpret_cast<void(__cdecl*)(int)>(0x731A00),
+            queueTxdWith(id, reinterpret_cast<void(__cdecl*)(int)>(0x731A00),
                          reinterpret_cast<void(__cdecl*)(int, int)>(0x407100));
         }
 
@@ -261,14 +298,17 @@ namespace gt4::prizeNative
         configure(plan);
         Backend backend;
         report = probePrize(plan, backend);
-        if (loadGate.shouldFlush(plan, report)) {
+        if (loadGate.shouldFlush(plan, report))
+        {
             reinterpret_cast<void(__cdecl*)(bool)>(0x40EA10)(false);
             configure(plan);
             report = probePrize(plan, backend);
         }
-        if (report.ready()) {
+        if (report.ready())
+        {
             holdModel(plan.id);
-            for (int id : dependencies(plan)) {
+            for (int id : dependencies(plan))
+            {
                 holdModel(id);
             }
         }
@@ -279,7 +319,8 @@ namespace gt4::prizeNative
 
     inline void* __cdecl observeAtomic(void* atomic, void*)
     {
-        if (void* info = reinterpret_cast<void*(__cdecl*)(void*)>(0x732260)(atomic)) {
+        if (void* info = reinterpret_cast<void*(__cdecl*)(void*)>(0x732260)(atomic))
+        {
             observed.insert(info);
         }
         return atomic;
@@ -289,48 +330,60 @@ namespace gt4::prizeNative
 
     inline bool tune(void* vehicle, const PrizePlan& plan, bool preview = false)
     {
-        if (!vehicle || !plan || extended16(static_cast<uint8_t*>(vehicle) + 0x22) != plan.id) {
+        if (!vehicle || !plan || extended16(static_cast<uint8_t*>(vehicle) + 0x22) != plan.id)
+        {
             return false;
         }
-        if (!plan.modkit && !plan.enablePaintjob) {
+        if (!plan.modkit && !plan.enablePaintjob)
+        {
             expectedVisuals = installedVisuals = 0;
             return true;
         }
         const auto parts = prizeParts(plan);
-        for (int id : dependencies(plan)) {
-            if (!upgradeReady(id)) {
+        for (int id : dependencies(plan))
+        {
+            if (!upgradeReady(id))
+            {
                 return false;
             }
         }
         expectedVisuals = installedVisuals = 0;
-        for (int id : parts) {
+        for (int id : parts)
+        {
             uint16_t flags = 0;
             void* mi = gta::modelInfo(id);
-            if (!mi || !gta::read(uintptr_t(mi) + 0x12, flags)) {
+            if (!mi || !gta::read(uintptr_t(mi) + 0x12, flags))
+            {
                 continue;
             }
             const bool effect = tuningEffect(tuningSlot(flags));
-            if (!effect) {
+            if (!effect)
+            {
                 ++expectedVisuals;
             }
-            if (!preview || !effect) {
+            if (!preview || !effect)
+            {
                 reinterpret_cast<void(__thiscall*)(void*, int)>(0x6E3290)(vehicle, id);
             }
         }
-        if (plan.enablePaintjob && paintTxd(plan) >= 0 && txdReady(paintTxd(plan))) {
+        if (plan.enablePaintjob && paintTxd(plan) >= 0 && txdReady(paintTxd(plan)))
+        {
             game::preserveRemapColors(vehicle);
             reinterpret_cast<void(__thiscall*)(void*, int)>(0x6D0C00)(vehicle, plan.paintjob);
         }
         observed.clear();
-        if (void* clump = game::field<void*>(vehicle, 0x18)) {
+        if (void* clump = game::field<void*>(vehicle, 0x18))
+        {
             reinterpret_cast<void*(__cdecl*)(void*, void*(__cdecl*)(void*, void*), void*)>(0x749B70)(
                 clump, observeAtomic, nullptr);
         }
-        for (int id : parts) {
+        for (int id : parts)
+        {
             uint16_t flags = 0;
             void* info = gta::modelInfo(id);
             if (info && gta::read(uintptr_t(info) + 0x12, flags) && !tuningEffect(tuningSlot(flags)) &&
-                observed.count(info)) {
+                observed.count(info))
+            {
                 ++installedVisuals;
             }
         }
@@ -364,7 +417,8 @@ namespace gt4::prizeNative
         {
             void* v = reinterpret_cast<void*>(item.pointer);
             game::field<uint32_t>(v, 0x40) |= item.ability == PrizeAbility::Proof ? 0x00840000u : 1u;
-            if (item.ability == PrizeAbility::HeavyRamming) {
+            if (item.ability == PrizeAbility::HeavyRamming)
+            {
                 game::field<float>(v, 0x8C) = item.targetMass;
                 game::field<float>(v, 0x90) = item.targetTurnMass;
                 game::field<float>(v, 0xA0) = item.targetBuoyancy;
@@ -375,10 +429,13 @@ namespace gt4::prizeNative
         {
             void* v = reinterpret_cast<void*>(item.pointer);
             game::field<uint32_t>(v, 0x40) &= ~item.addedFlags;
-            if (item.ability == PrizeAbility::HeavyRamming) {
-                auto release = [&](size_t offset, float target, float baseline) {
+            if (item.ability == PrizeAbility::HeavyRamming)
+            {
+                auto release = [&](size_t offset, float target, float baseline)
+                {
                     float& value = game::field<float>(v, offset);
-                    if (value == target) {
+                    if (value == target)
+                    {
                         value = baseline;
                     }
                 };
@@ -404,8 +461,10 @@ namespace gt4::prizeNative
     inline void preparePreview(void* vehicle)
     {
         prepared = preparing && tune(vehicle, *preparing, true);
-        if (prepared && preparingPaint) {
-            if (preparing->enablePaintjob && paintTxd(*preparing) >= 0) {
+        if (prepared && preparingPaint)
+        {
+            if (preparing->enablePaintjob && paintTxd(*preparing) >= 0)
+            {
                 game::preserveRemapColors(vehicle);
             }
             game::writePaint(vehicle, *preparingPaint);

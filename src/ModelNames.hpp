@@ -22,8 +22,10 @@ namespace gt4
 
     inline std::string lowerName(std::string s)
     {
-        for (auto& c : s) {
-            if (c >= 'A' && c <= 'Z') {
+        for (auto& c : s)
+        {
+            if (c >= 'A' && c <= 'Z')
+            {
                 c = char(c + 32);
             }
         }
@@ -33,12 +35,15 @@ namespace gt4
     inline uint32_t modelNameKey(const std::string& name)
     {
         uint32_t key = 0xFFFFFFFF;
-        for (unsigned char c : name) {
-            if (c >= 'a' && c <= 'z') {
+        for (unsigned char c : name)
+        {
+            if (c >= 'a' && c <= 'z')
+            {
                 c = uint8_t(c - 32);
             }
             key ^= c;
-            for (int bit = 0; bit < 8; ++bit) {
+            for (int bit = 0; bit < 8; ++bit)
+            {
                 key = (key >> 1) ^ ((key & 1) ? 0xEDB88320u : 0);
             }
         }
@@ -47,11 +52,14 @@ namespace gt4
 
     inline bool decimalModelId(const std::string& text, int& id)
     {
-        if (text.empty()) {
+        if (text.empty())
+        {
             return false;
         }
-        for (char c : text) {
-            if (c < '0' || c > '9') {
+        for (char c : text)
+        {
+            if (c < '0' || c > '9')
+            {
                 return false;
             }
         }
@@ -70,49 +78,63 @@ namespace gt4
                      SearchKind kind = SearchKind::Any)
     {
         const auto query = trimName(raw);
-        if (query.empty()) {
+        if (query.empty())
+        {
             return entries.size();
         }
         int id = -1;
         const bool numeric = decimalModelId(query, id);
         bool onlyDigits = true;
-        for (char c : query) {
+        for (char c : query)
+        {
             onlyDigits = onlyDigits && c >= '0' && c <= '9';
         }
-        if (kind == SearchKind::Id || (kind == SearchKind::Any && (numeric || onlyDigits))) {
-            for (size_t i = 0; i < entries.size(); ++i) {
-                if (numeric && entries[i].id == id) {
+        if (kind == SearchKind::Id || (kind == SearchKind::Any && (numeric || onlyDigits)))
+        {
+            for (size_t i = 0; i < entries.size(); ++i)
+            {
+                if (numeric && entries[i].id == id)
+                {
                     return i;
                 }
             }
             return entries.size();
         }
         const auto text = lowerName(query);
-        const auto rank = [&](const E& entry) {
+        const auto rank = [&](const E& entry)
+        {
             const auto display = lowerName(entry.name);
             const auto model = lowerName(entry.modelName);
-            if (sameModelName(entry, query) || model == text) {
+            if (sameModelName(entry, query) || model == text)
+            {
                 return 0;
             }
-            if (display.rfind(text, 0) == 0 || model.rfind(text, 0) == 0) {
+            if (display.rfind(text, 0) == 0 || model.rfind(text, 0) == 0)
+            {
                 return 1;
             }
-            if (display.find(text) != std::string::npos || model.find(text) != std::string::npos) {
+            if (display.find(text) != std::string::npos || model.find(text) != std::string::npos)
+            {
                 return 2;
             }
             return -1;
         };
         size_t first = entries.size();
         bool afterPrevious = previousModel < 0;
-        for (int priority = 0; priority < 3; ++priority) {
-            for (size_t i = 0; i < entries.size(); ++i) {
-                if (rank(entries[i]) != priority) {
+        for (int priority = 0; priority < 3; ++priority)
+        {
+            for (size_t i = 0; i < entries.size(); ++i)
+            {
+                if (rank(entries[i]) != priority)
+                {
                     continue;
                 }
-                if (first == entries.size()) {
+                if (first == entries.size())
+                {
                     first = i;
                 }
-                if (afterPrevious) {
+                if (afterPrevious)
+                {
                     return i;
                 }
                 afterPrevious = entries[i].id == previousModel;

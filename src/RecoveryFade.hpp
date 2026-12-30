@@ -56,36 +56,46 @@ namespace gt4
 
         void step(double dt, bool suspended, bool sceneReady)
         {
-            if (!active() || suspended || !std::isfinite(dt)) {
+            if (!active() || suspended || !std::isfinite(dt))
+            {
                 return;
             }
             dt = std::clamp(dt, 0., .1);
-            if (phase == Phase::Recover) {
-                if (sceneReady) {
+            if (phase == Phase::Recover)
+            {
+                if (sceneReady)
+                {
                     phase = Phase::In;
                     elapsed = 0;
                 }
                 return;
             }
             elapsed += dt;
-            if (phase == Phase::Out && elapsed + 1e-9 >= outDuration) {
+            if (phase == Phase::Out && elapsed + 1e-9 >= outDuration)
+            {
                 phase = Phase::Black;
                 elapsed = 0;
-            } else if (phase == Phase::Black && elapsed + 1e-9 >= blackDuration) {
+            }
+            else if (phase == Phase::Black && elapsed + 1e-9 >= blackDuration)
+            {
                 phase = Phase::Recover;
                 elapsed = 0;
-            } else if (phase == Phase::In && elapsed + 1e-9 >= inDuration) {
+            }
+            else if (phase == Phase::In && elapsed + 1e-9 >= inDuration)
+            {
                 reset();
             }
         }
 
         float opacity() const
         {
-            auto smooth = [](double t) {
+            auto smooth = [](double t)
+            {
                 t = std::clamp(t, 0., 1.);
                 return float(t * t * (3. - 2. * t));
             };
-            switch (phase) {
+            switch (phase)
+            {
                 case Phase::Idle:
                     return 0;
                 case Phase::Out:

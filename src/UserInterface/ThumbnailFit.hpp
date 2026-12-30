@@ -6,17 +6,22 @@ namespace gt4
 {
     inline bool compactThumbnail(const Entry& e)
     {
-        if (e.kind == 9 || e.kind == 10) {
+        if (e.kind == 9 || e.kind == 10)
+        {
             return true;
         }
-        for (int id : {448, 461, 462, 463, 468, 471, 521, 522, 523, 581, 586,
-                       481, 509, 510, 571, 530, 539, 574, 583, 485, 572}) {
-            if (e.id == id) {
+        for (int id :
+             {448, 461, 462, 463, 468, 471, 521, 522, 523, 581, 586, 481, 509, 510, 571, 530, 539, 574, 583, 485, 572})
+        {
+            if (e.id == id)
+            {
                 return true;
             }
         }
-        for (const char* name : {"kart", "forklift", "vortex", "sweeper", "tug", "baggage", "mower"}) {
-            if (e.modelKey == modelNameKey(name)) {
+        for (const char* name : {"kart", "forklift", "vortex", "sweeper", "tug", "baggage", "mower"})
+        {
+            if (e.modelKey == modelNameKey(name))
+            {
                 return true;
             }
         }
@@ -42,13 +47,14 @@ namespace gt4
         c.up = cross(c.right, c.forward);
         const float co = std::cos(angle), si = std::sin(angle);
         float xmin = 1e9f, xmax = -1e9f, ymin = 1e9f, ymax = -1e9f;
-        for (int i = 0; i < 8; ++i) {
+        for (int i = 0; i < 8; ++i)
+        {
             V3 p{((i & 1) ? high.x : low.x) - (low.x + high.x) * .5f,
-                 ((i & 2) ? high.y : low.y) - (low.y + high.y) * .5f,
-                 ((i & 4) ? high.z : low.z) - low.z};
+                 ((i & 2) ? high.y : low.y) - (low.y + high.y) * .5f, ((i & 4) ? high.z : low.z) - low.z};
             p = {p.x * co - p.y * si, p.x * si + p.y * co, p.z};
             float x, y, z, rhw;
-            if (c.project(p, x, y, z, rhw)) {
+            if (c.project(p, x, y, z, rhw))
+            {
                 xmin = std::min(xmin, x);
                 xmax = std::max(xmax, x);
                 ymin = std::min(ymin, y);

@@ -22,12 +22,16 @@ namespace gt4
     {
         StudioConfig c;
         wchar_t spawn[16]{};
-        if (GetPrivateProfileStringW(L"Main", L"Spawn", L"", spawn, 16, ini.c_str())) {
+        if (GetPrivateProfileStringW(L"Main", L"Spawn", L"", spawn, 16, ini.c_str()))
+        {
             const int mode = GetPrivateProfileIntW(L"Main", L"Spawn", 1, ini.c_str());
-            if (mode >= 1 && mode <= 3) {
+            if (mode >= 1 && mode <= 3)
+            {
                 c.spawn = static_cast<SpawnMode>(mode);
             }
-        } else if (GetPrivateProfileIntW(L"Main", L"SpawnInside", 0, ini.c_str()) != 0) {
+        }
+        else if (GetPrivateProfileIntW(L"Main", L"SpawnInside", 0, ini.c_str()) != 0)
+        {
             c.spawn = SpawnMode::AnimatedEntry;
         }
         return c;
@@ -35,7 +39,8 @@ namespace gt4
 
     inline SortSettings menuSort(int mode)
     {
-        switch (mode) {
+        switch (mode)
+        {
             case 1:
                 return {SortBy::Name, true};
             case 2:
@@ -44,10 +49,14 @@ namespace gt4
                 return {SortBy::TopSpeed, true};
             case 4:
                 return {SortBy::Country, false};
-            case 8: return {SortBy::Price,false};
-            case 9: return {SortBy::Price,true};
-            case 6: return {SortBy::Id, true};
-            case 7: return {SortBy::TopSpeed, false};
+            case 8:
+                return {SortBy::Price, false};
+            case 9:
+                return {SortBy::Price, true};
+            case 6:
+                return {SortBy::Id, true};
+            case 7:
+                return {SortBy::TopSpeed, false};
             case 5:
                 return {SortBy::Id, false};
             default:
