@@ -94,6 +94,8 @@ void drawPurchase(IDirect3DDevice9* d, float w, float h, const Model& s, const E
     if (!studioView) d->Clear(0,nullptr,D3DCLEAR_TARGET|D3DCLEAR_ZBUFFER,0xff000000,1,0);
     if (car && !studioView) {
         lightPhase=lastShadowPhase=float(s.clock-s.backdropPause)*.42f;
+        // Apply the showroom zoom after fitting the purchase scene
+        const float purchaseZoom = (s.variantSession ? s.variantBase : e).framingPercent / 100.f;
         const auto paint = appearancePaint(e,s,car);
         // Fit the body in the left-hand presentation area, then retain clearance for every accessory
         const bool twoWheels=e.kind==9 || e.kind==10;
@@ -104,6 +106,7 @@ void drawPurchase(IDirect3DDevice9* d, float w, float h, const Model& s, const E
         const float lowerShift=twoWheels ? .105f : largeTruck ? .055f : tallVehicle ? .020f : 0.f;
         if(twoWheels || tallVehicle) cam.cy+=h*(.025f+lowerShift);
         Camera fitCamera=cam;
+        if (studioView) cam.focal *= purchaseZoom;
         fitCamera.eye=focus+(cam.eye-focus)*(1.f/(1.f+.085f*(1.f-vehicleReveal)));
         const V3 center{(car->low.x+car->high.x)*.5f,(car->low.y+car->high.y)*.5f,car->low.z};
         const auto fits=[&](float size,V3 low,V3 high,float left,float top,float right,float bottom) {
@@ -223,20 +226,20 @@ void drawPurchase(IDirect3DDevice9* d, float w, float h, const Model& s, const E
         const auto row=[&](float y,const char* name,const std::string& val){
             write(name,.20f,y,20,ink);write(val,.515f,y,21,ink);
         };
-        write("• Engine",.198f,.176f,22,ink);
+        write("â€¢ Engine",.198f,.176f,22,ink);
         row(.231f,"Gears",e.handlingGears ? std::to_string(e.handlingGears) : "--");
         row(.280f,"Top speed",e.topSpeed>0 ? std::to_string(int(e.topSpeed))+" km/h" : "--");
         row(.329f,"Power",e.power.empty()?"----":e.power);
         row(.378f,"Torque",e.torque.empty()?"----":e.torque);
-        write("• Dimensions and weight",.198f,.425f,22,ink);
+        write("â€¢ Dimensions and weight",.198f,.425f,22,ink);
         std::string dims="--";
         if(car){ const auto v=car->high-car->low;
             dims=std::to_string(int(v.y*1000))+" x "+std::to_string(int(v.x*1000))+" x "+std::to_string(int(v.z*1000)); }
         row(.482f,"Dimensions",dims);
         row(.530f,"Weight",e.handlingMass>0?std::to_string(int(e.handlingMass))+" kg":"--");
-        write("• Body",.198f,.579f,22,ink);
+        write("â€¢ Body",.198f,.579f,22,ink);
         row(.631f,"Drivetrain",e.handlingDrive=='4'?"AWD":e.handlingDrive=='F'?"FWD":e.handlingDrive=='R'?"RWD":"--");
-        write("• Price",.20f,.682f,20,ink);
+        write("â€¢ Price",.20f,.682f,20,ink);
         if(a>0) shopPriceMark(d,w*.527f,h*.699f,scale*.57f*a,true);
         write(shopMoney(e.price),.545f,.682f,21,ink);
         rect(d,w*.198f,h*.744f,w*.61f,h*.054f,color(0x4a4a4a,a));

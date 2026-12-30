@@ -120,6 +120,7 @@ namespace gt4
             state.paint = 0;
             state.spawn = false;
             state.changed = state.clock;
+            state.restartVehicleFooter();
         }
         state.count = out.size();
         state.scroll = state.scrollTarget();

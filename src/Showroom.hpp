@@ -97,6 +97,7 @@ namespace gt4
         Country country = Country::Unknown;
         int id = 0, kind = 0, classId = 0;
         uint32_t modelKey = 0;
+        int framingPercent = 100;
         int price = -1;
         float framingWheelDiameter = 0;
         bool vanBody=false;
@@ -644,7 +645,15 @@ namespace gt4
         }
 
         int activeStyle() const { return photo.active?photo.style:studioView.active&&studioView.settings.inheritStudio&&studioView.settings.showroomStyle>=0?studioView.settings.showroomStyle:inspectionStyle(); }
-        int activeBackground() const { return photo.active?photo.background:studioView.active&&studioView.settings.inheritStudio&&studioView.settings.showroomBackground>=0?studioView.settings.showroomBackground:inspectionBackground(); }
+        int activeBackground() const {
+            if (photo.active) {
+                return photo.background;
+            }
+            if (studioView.active && studioView.settings.inheritStudio && studioView.settings.showroomBackground >= 0) {
+                return studioView.settings.showroomBackground;
+            }
+            return ui.menu.previewChoice(MenuBranch::Background, StudioAction::Background, inspectionBackground());
+        }
         void chooseStudioViewBackground(int value) {
             if((value==3&&!ui.hotPursuitUnlocked)||(value==100+PearlLavenderBackground&&!ui.pearlLavenderUnlocked))return;
             auto& v=studioView.settings;v.inheritedFloorQuality=-1;
@@ -1064,6 +1073,9 @@ namespace gt4
             searchCloseAlpha = searchOpacity();
             searchClosed = clock;
             searchKeyboard = ui.keyboard.open;
+            const auto command = lowerName(trimName(query));
+            if(command=="enthusia" || command=="gt4" || command=="surprizeme" ||
+               command=="fiveo" || command=="wainkme")query.clear();
             searching = false;
             ui.keyboard.open = false;
             cue = Cue::Back;
@@ -1092,7 +1104,6 @@ namespace gt4
             searchHover = searchResultId = -1;
             searchResultName.clear();
             cue = Cue::Open;
-            query.clear();
             searchNotice.clear();
             searchFailed = false;
             dragging = false;
@@ -1361,6 +1372,7 @@ namespace gt4
             appearanceReady = true;
             resetVehicleAppearance();
             changed = motionBegan = clock;
+            restartVehicleFooter();
             status.clear();
             cue = Cue::Slider;
         }
@@ -1406,6 +1418,7 @@ namespace gt4
             if (page == Page::Cars) {
                 count = cars.size();
                 changed = motionBegan = clock;
+                restartVehicleFooter();
                 paint = livery = 0;
                 status.clear();
             }
@@ -1598,6 +1611,13 @@ namespace gt4
         float heading() const
         {
             return heading(clock - changed, twoWheelerSelected);
+        }
+
+        void restartVehicleFooter() { footerBegan=clock-10.; }
+        bool handlingFooterVisible() const {
+            const double cycle=purchase.active()?10.:15.;
+            const double controls=purchase.active()?5.:10.;
+            return std::fmod(std::max(0.,clock-footerBegan),cycle)>=controls;
         }
 
         float titleMix() const

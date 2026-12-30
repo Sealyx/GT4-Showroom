@@ -37,6 +37,7 @@
 #include <atomic>
 #include <set>
 #include <filesystem>
+#include <optional>
 
 namespace gt4
 // a lot of the important shit are in here basically deals with main renderer, cinematics, ui etc
@@ -461,8 +462,20 @@ namespace gt4
         pending.clear();
     }
 
+    std::string framingSection(const Entry& e)
+    {
+        return e.modelName.empty() ? std::to_string(e.id) : e.modelName;
+    }
+
+    std::string framingFile()
+    {
+        return std::filesystem::path(base + L"GT4Showroom/settings/framing.ini").string();
+    }
+
     void metadata(Entry& e)
     {
+        const int zoom = int(GetPrivateProfileIntA(framingSection(e).c_str(), "Zoom", 100, framingFile().c_str()));
+        e.framingPercent = zoom >= 50 && zoom <= 150 ? zoom : 100;
         e.country = countryConfig.resolve(e);
             e.titleFontOverride=modelFont(e.id,e.modelName,e.modelKey);e.vanBody=registeredNames.vanFor(e.id);
         e.titleFontOverride=modelFont(e.id,e.modelName,e.modelKey);e.vanBody=registeredNames.vanFor(e.id);
@@ -518,7 +531,7 @@ namespace gt4
     void showVehicleWarnings(){
         state.vehicleWarningOpen=false;state.vehicleWarningWelcome=false;
         auditVehicles();rebuildCatalogueView();
-        if(state.vehicleWarnings.empty() || !GetPrivateProfileIntW(L"DataWarning",L"Enabled",1,ini.c_str()))return;
+        if(state.vehicleWarnings.empty() || !GetPrivateProfileIntW(L"DataWarning",L"Enabled",0,ini.c_str()))return;
         state.vehicleWarningOpen=true;state.vehicleWarningScroll=0;state.vehicleWarningMotion={state.clock};
         state.vehicleWarningWelcome=state.informationOpen;state.informationOpen=false;state.pointerX=.5f;state.pointerY=.776389f;state.cue=Cue::Open;
     }
@@ -1841,6 +1854,7 @@ namespace gt4
         if (arrivalTime >= 0) gain *= ease(float(std::clamp((arrivalTime-galleryHalfFade)/.5,0.,1.)));
         audio.setTransitionGain(gain);
         syncGameAudioLevels();
+        updateSettingsPreviews();
         audio.update();
         logAudioFaults();
     }

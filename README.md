@@ -8,6 +8,8 @@ Gran Turismo 4 inspired vehicle showroom and spawner for classic GTA San Andreas
 
 [![Video Demonstration](https://img.youtube.com/vi/VIDEO_ID/hqdefault.jpg)](https://youtu.be/VnShAfq8FDI)
 
+[Major updates](CHANGELOG.md)
+
 ## Features
 
 - Animated 3D showroom with installed and add-on vehicles, full paint names and native livery texture previews.
@@ -29,12 +31,6 @@ Gran Turismo 4 inspired vehicle showroom and spawner for classic GTA San Andreas
 **CLEO and MoonLoader are NOT REQUIRED**.
 
 No font installation or build toolchain is needed to play. Mobile, Definitive Edition and unverified executable editions are unsupported.
-
-## Installation
-
-1. Copy the **contents** of `install/` into one Mod Loader folder, for example `modloader/GT4 Showroom/`.
-2. Keep `GT4Showroom.asi`, `GT4Showroom.ini`, the `GT4Showroom/` asset folder together. Avoid leaving another active copy of this ASI elsewhere.
-3. Start GTA, load ordinary gameplay and press Select on the controller or F4 on the keyboard while on foot.
 
 ## Controls
 
@@ -166,3 +162,7 @@ Photo Lab entry/return invalidates reflection captures so temporary environments
 Bunger uses a wider body framing envelope so its thin antenna and short novelty body do not produce an excessively close browsing fit.
 
 Boxmaa shares Boxman's van framing profile without changing its native vehicle registration. Gusion uses a closer browsing fit while retaining its crane geometry.
+
+Showroom entry starts the footer with controls. Selecting a different vehicle immediately restarts its five-second handling-data interval, followed by controls. Search/filter changes follow the same priority; rebuilding the list around the same selected vehicle does not restart it. Prologue retains its controls-only footer.
+
+Showroom entry starts the footer with controls. Selecting a different vehicle immediately restarts its five-second handling-data interval, followed by controls. Search/filter changes follow the same priority; rebuilding the list around the same selected vehicle does not restart it. Prologue retains its controls-only footer.

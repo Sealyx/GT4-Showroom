@@ -1,12 +1,53 @@
 void saveCataloguePreferences();
 inline Key previousCinematicHotspot, nextCinematicHotspot, pauseCinematic, photoHide, photoReset;
 
+std::optional<StudioViewSettings> backgroundBeforePreview;
+float backgroundYawBeforePreview = 0.f;
+int previewedStudioBackground = -2;
+int previewedMusic = -1;
+
+void restoreStudioBackgroundPreview()
+{
+    if (!backgroundBeforePreview) {
+        return;
+    }
+    state.studioView.settings = *backgroundBeforePreview;
+    state.studioView.yawOffset = backgroundYawBeforePreview;
+    backgroundBeforePreview.reset();
+    previewedStudioBackground = -2;
+}
+
+void updateSettingsPreviews()
+{
+    auto& menu = state.ui.menu;
+    const int scene = state.open && state.studioView.active
+        ? menu.previewChoice(MenuBranch::StudioViewScene, StudioAction::StudioViewScene, -2) : -2;
+    if (scene == -2 || scene != previewedStudioBackground) {
+        restoreStudioBackgroundPreview();
+        if (scene != -2 && scene != studioBackdropCode(state.studioView.settings, state.activeStyle(), state.activeBackground())) {
+            backgroundBeforePreview = state.studioView.settings;
+            backgroundYawBeforePreview = state.studioView.yawOffset;
+            state.chooseStudioViewBackground(scene);
+            previewedStudioBackground = scene;
+        }
+    }
+
+    const int track = state.open ? menu.previewChoice(MenuBranch::Music, StudioAction::Music) : -1;
+    if (track != previewedMusic) {
+        if (state.open) {
+            audio.chooseMusic(track >= 0 ? track : menu.musicChoice, gameWindow(), base + L"GT4Showroom/audio/");
+        }
+        previewedMusic = track;
+    }
+}
+
 void finishSettings()
 {
     auto& ui = state.ui;
     if (!ui.menuSnapshot || ui.menu.open) {
         return;
     }
+    restoreStudioBackgroundPreview();
     if (ui.menu.closeResult < 0 && ui.dealerBackgroundWritten && gallery != Gallery::Main) {
         const wchar_t* original = ui.menuDealerRaw.empty() ? nullptr : ui.menuDealerRaw.c_str();
         if (!WritePrivateProfileStringW(galleries[int(gallery)].section, L"Background", original, ini.c_str())) {
@@ -81,6 +122,11 @@ void openStudioSettings(float x, float y, bool keyboard)
     if (state.selected < entries.size()) {
         const auto& entry = entries[state.selected];
         ui.menu.setVehicleKind(entry.kind, entry.classId);
+        ui.menu.framingModel = entry.title.empty() ? entry.name : entry.title;
+        if (ui.menu.framingModel.empty()) {
+            ui.menu.framingModel = framingSection(entry);
+        }
+        ui.menu.framingOffset = entry.framingPercent - 50;
     }
     ui.menuDealershipLogo=ui.dealershipLogo;
     state.menuInspection=state.inspection;
@@ -147,6 +193,7 @@ void requestStudioAction(StudioAction action)
         (action == StudioAction::Favorites && !galleries[int(gallery)].fullService)) {
         return;
     }
+    restoreStudioBackgroundPreview();
     if (action == StudioAction::Music) {
         const int choice = validatedMusicTrack(state.ui.menu.choice);
         state.ui.menu.musicChoice = choice;
@@ -1248,6 +1295,16 @@ void interaction(const PadActions& pad, float W, float H, double dt, uint64_t ti
             if(m.typeChanged){m.typeChanged=false;requestStudioAction(StudioAction::StudioViewType);return;}
             if (!m.sliderChanged) {
                 return;
+            }
+            if (m.childBranch() == MenuBranch::Framing && state.selected < entries.size()) {
+                auto& vehicle = entries[state.selected];
+                const int zoom = 50 + m.framingOffset;
+                if (WritePrivateProfileStringA(framingSection(vehicle).c_str(), "Zoom", std::to_string(zoom).c_str(), framingFile().c_str())) {
+                    vehicle.framingPercent = zoom;
+                } else {
+                    m.framingOffset = vehicle.framingPercent - 50;
+                    state.cue = Cue::Error;
+                }
             }
             if (m.childBranch() == MenuBranch::Volume && !setGameVolume(m.volume)) {
                 readGameVolume(m.volume);

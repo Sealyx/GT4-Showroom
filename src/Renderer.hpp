@@ -85,6 +85,7 @@ namespace gt4
         float middleBodyLength = 0.f;
         float roofBodyLength = 0.f;
         V3 framingBodyLow{}, framingBodyHigh{};
+        bool antennaUpperAccessory=false;
         struct FramingSlice {
             float radius = 0, low = 1e9f, high = -1e9f;
             float left = 1e9f, right = -1e9f, front = 1e9f, rear = -1e9f;
@@ -334,6 +335,20 @@ namespace gt4
                 if (bodyArea>0 && upperArea<bodyArea*.04) {
                     raisedAccessory = thinUpperAccessory = true;
                 }
+            }
+            antennaUpperAccessory=false;
+            const float upperExtension=high.z-framingBodyHigh.z;
+            if(upperExtension>.65f) {
+                V3 antennaLow{1e9f,1e9f,1e9f},antennaHigh{-1e9f,-1e9f,-1e9f};
+                for(const auto& batch:batches)for(const auto& vertex:batch.vertices) {
+                    if(vertex.p.z<framingBodyHigh.z+upperExtension*.35f)continue;
+                    antennaLow.x=std::min(antennaLow.x,vertex.p.x);antennaLow.y=std::min(antennaLow.y,vertex.p.y);
+                    antennaHigh.x=std::max(antennaHigh.x,vertex.p.x);antennaHigh.y=std::max(antennaHigh.y,vertex.p.y);
+                }
+                const float upperWidth=(antennaHigh.x-antennaLow.x)/std::max(.1f,framingBodyHigh.x-framingBodyLow.x);
+                const float upperLength=(antennaHigh.y-antennaLow.y)/std::max(.1f,framingBodyHigh.y-framingBodyLow.y);
+                antennaUpperAccessory=upperWidth>=0.f && upperLength>=0.f &&
+                    std::min(upperWidth,upperLength)<.08f && std::max(upperWidth,upperLength)<.65f;
             }
             if (fullHeight>.5f && framingBodyHigh.z>low.z) {
                 const float roofHeight=(framingBodyHigh.z-low.z)*.85f;
@@ -991,7 +1006,7 @@ namespace gt4
                 const std::string key=countryKeys[size_t(n)];
                 std::string name=n==1?"usa":key=="UnitedKingdom"?"uk":key;
                 for(char& ch:name) ch=char(std::tolower(static_cast<unsigned char>(ch)));
-                const std::string filename=n>=int(builtInCountryCount)?"0flag-custom"+std::to_string(n-int(builtInCountryCount)+1)+".png":"flag-"+name+".png";
+                const std::string filename=n>=int(builtInCountryCount)?"flag-custom"+std::to_string(n-int(builtInCountryCount)+1)+".png":"flag-"+name+".png";
                 auto& png=iconImage(d,std::wstring(filename.begin(),filename.end()).c_str());
                 D3DLOCKED_RECT source{};
                 if(png.texture && png.width==128 && png.height==128 &&
@@ -3382,13 +3397,26 @@ namespace gt4
                      true);
                 const auto rows = m.items(level);
                 const int count = single ? 1 : int(rows.size());
+                const int offset = m.monitorRowOffset(level);
+                if (offset) {
+                    const float top = r.y + 22 * scale;
+                    rect(d, r.x + 2 * scale, top, r.w - 4 * scale, 28 * scale, color(0xB4B4B9, alpha));
+                    text(d, "Model Name", r.x + 12 * scale, top + 4 * scale, 13.5f * scale,
+                         color(0x08080C, alpha), false, 0, true);
+                    auto nameField = shift(m.monitorField(level, 0, W, H));
+                    nameField.y = top + 3 * scale;
+                    monitorBevel(d, nameField, alpha, scale, false, false, false);
+                    text(d, m.framingModel, nameField.x + 9 * scale, nameField.y + 3.4f * scale,
+                         fitted(m.framingModel, 13.5f * scale, nameField.w - 18 * scale, true),
+                         color(0x08080C, alpha), false, 0, true);
+                }
                 for (int i = 0; i < count; ++i) {
-                    const float yy = r.y + (22 + 28 * i) * scale;
+                    const float yy = r.y + (22 + 28 * (i + offset)) * scale;
                     if (yy + 28 * scale > r.y + r.h - 35 * scale + .01f) {
                         break;
                     }
                     rect(
-                        d, r.x + 2 * scale, yy, r.w - 4 * scale, 28 * scale, color(i % 2 ? 0xACACB1 : 0xB4B4B9, alpha));
+                        d, r.x + 2 * scale, yy, r.w - 4 * scale, 28 * scale, color((i + offset) % 2 ? 0xACACB1 : 0xB4B4B9, alpha));
                     const auto field = shift(m.monitorField(level, i, W, H));
                     std::string caption, value;
                     if (single) {
@@ -4205,8 +4233,8 @@ namespace gt4
                         for (const auto& slice : framing->framingSlices) {
                             if (slice.high < slice.low) { continue; }
                             const float bodyCeiling=framing->framingBodyHigh.z-framing->low.z;
-                            if (framing->thinUpperAccessory && slice.low>bodyCeiling) { continue; }
-                            const float upperHeight=framing->thinUpperAccessory ? std::min(slice.high,bodyCeiling) : slice.high;
+                            if ((framing->thinUpperAccessory || framing->antennaUpperAccessory) && slice.low>bodyCeiling) { continue; }
+                            const float upperHeight=(framing->thinUpperAccessory || framing->antennaUpperAccessory) ? std::min(slice.high,bodyCeiling) : slice.high;
                             for (float height : {slice.low,upperHeight}) {
                                 for (float direction : {-1.f,1.f}) {
                                     float x=0,y=0,depth=0,rhw=0;
@@ -4243,8 +4271,6 @@ namespace gt4
                         const float roofCoverage=framing->roofBodyLength/bodyLength;
                         const float shortRoof=ease((roofCoverage-.42f)/.10f)*
                             (1.f-ease((roofCoverage-.66f)/.065f));
-                        const bool approvedPolice=e.modelKey==modelNameKey("copcarru") ||
-                            e.modelKey==modelNameKey("copcardsa") || e.modelKey==modelNameKey("copcardsb");
                         const bool cargoCategory=framingClass==4 || framingClass==5;
                         const float suvHeight=ease((bodyHeight-1.7f)/.1f)*
                             (1.f-ease((bodyHeight-2.2f)/.25f));
@@ -4257,7 +4283,7 @@ namespace gt4
                             (1.f-ease((roofCoverage-.69f)/.025f));
                         const float fourDoorSUV = rearDoors && !cargoCategory ?
                             mediumBody * ease((bodyHeight-1.55f)/.10f) * (1.f-ease((bodyHeight-2.20f)/.18f)) * enclosedRoof : 0.f;
-                        const float suvAdjustment=approvedPolice || monsterProfile ?1.f:(1.f-.06f*suvMix)*(1.f-.06f*fourDoorSUV);
+                        const float suvAdjustment=monsterProfile ?1.f:(1.f-.06f*suvMix*(rearDoors?1.f:.25f))*(1.f-.06f*fourDoorSUV);
                         boost*=suvAdjustment;
                         if(e.kind==0 && framingVan && !monsterProfile && roofCoverage>.5f)boost*=.86f;
                         const bool narrowUtility=bodyLength>3.8f&&bodyLength<5.3f&&bodyWidth<2.18f&&bodyHeight>1.75f&&bodyHeight<2.3f;
@@ -4268,10 +4294,17 @@ namespace gt4
                                               main->cinematic.parts[size_t(CinematicComponent::FrontRightDoor)].present;
                         if(e.kind==0 && frontDoors && !rearDoors && !cargoCategory && !framingVan && !monsterProfile && !openCompact)
                             boost*=.95f;
+                        if(e.kind==0 && frontDoors && !rearDoors && !cargoCategory && !framingVan && !monsterProfile)
+                            boost*=1.f-.12f*suvMix;
                         const bool pickupBody=framingClass==4 && frontDoors && roofCoverage<.65f && bodyLength>3.8f && bodyHeight<2.6f;
                         const bool peopleCarrier=roofCoverage>.70f && bodyHeight>1.65f && bodyLength>3.8f && bodyLength<5.8f;
                         const bool camperBody=framingClass==4 && bodyLength>5.3f && bodyHeight>2.4f;
                         if(e.kind==0 && !framingVan && !monsterProfile && (pickupBody || camperBody || peopleCarrier))boost*=.90f;
+                        const bool substantialSedan=frontDoors && rearDoors && !cargoCategory && !framingVan &&
+                            !monsterProfile && bodyLength>4.8f && bodyHeight<1.8f && roofCoverage<.65f;
+                        if(substantialSedan)boost*=1.f-.09f*ease((bodyHeight-1.35f)/.25f);
+                        const bool boxCargo=cargoCategory && bodyLength>5.8f && bodyHeight>2.5f && roofCoverage>.72f;
+                        if(boxCargo)boost*=1.07f;
                         if (framing->thinUpperAccessory) {
                             const float shortCabin=1.f-ease((bodyHeight-2.15f)/.30f);
                             const float tallCabin=ease((bodyHeight-3.0f)/.60f) * ease((bodyWidth/bodyLength-.33f)/.06f);
@@ -4319,6 +4352,37 @@ namespace gt4
                                 previewSize += (fittedSize * fittedScale / poseSize - previewSize) * showroomMix;
                             }
                         }
+                    }
+                    if (!s.studioView.active && !s.photo.active && !s.enthusia && !s.shop.open() && s.page != Page::Prize) {
+                        // Apply the shared showroom margin after each body has been fitted
+                        const float showroomMix = 1.f - s.ui.cinematic.mix;
+                        mainCam.focal *= 1.f - .06f * showroomMix;
+                        const float bodyHeight = framing->framingBodyHigh.z - framing->low.z;
+                        const bool allowAntennaOverhang = framing->antennaUpperAccessory && bodyHeight <= 2.5f;
+                        if (!allowAntennaOverhang && framing->high.z - framing->framingBodyHigh.z > .5f) {
+                            float top = mainCam.cy;
+                            for (const auto& slice : framing->framingSlices) {
+                                if (slice.high < slice.low) {
+                                    continue;
+                                }
+                                for (float side : {-1.f, 1.f}) {
+                                    float x, y, depth, reciprocalW;
+                                    if (mainCam.project({0, side * slice.radius * previewSize, slice.high * previewSize},
+                                                        x, y, depth, reciprocalW)) {
+                                        top = std::min(top, y);
+                                    }
+                                }
+                            }
+                            const float upperMargin = H * .015f;
+                            if (top < upperMargin) {
+                                const float fit = (mainCam.cy - upperMargin) / (mainCam.cy - top);
+                                mainCam.focal *= 1.f + (fit - 1.f) * showroomMix;
+                            }
+                        }
+                    }
+                    const float vehicleZoom = (s.variantSession ? s.variantBase : e).framingPercent / 100.f;
+                    if (!s.studioView.active && !s.photo.active && !s.enthusia && !s.shop.open() && s.page != Page::Prize) {
+                        mainCam.focal *= vehicleZoom;
                     }
                     variantLabelCamera=mainCam;
                     const float variantBodyHeight=framing->framingBodyHigh.z-framing->low.z;
@@ -4389,6 +4453,7 @@ namespace gt4
                         mainCam = s.photo.active ? studioViewPhotoCamera(W,H,s.photo,s.studioView,s.clock) :
                             s.photo.returning ? studioViewPhotoCamera(W,H,returningPhotoPose(s.photo,s.studioView,s.clock),s.studioView,s.clock) :
                             studioViewCamera(W,H,s.studioView,s.clock);
+                        if (!s.photo.active && !s.photo.returning) mainCam.focal *= vehicleZoom;
                         angle = s.studioView.seedAngle;
                     } else {
                         if (s.photo.active || s.photo.returning) {
@@ -4909,7 +4974,7 @@ namespace gt4
                         const auto help = contextualHelp(s, W, H, &e);
                         const bool describe = footerHelp.describe(help, s.ui.menu.focus(), s.clock);
                         const bool handling = !prologueLabels && help.empty() && s.status.empty() && !describe &&
-                                              std::fmod(std::max(0., s.clock - s.footerBegan), s.purchase.active() ? 10. : 15.) >= (s.purchase.active() ? 5. : 10.);
+                                              s.handlingFooterVisible();
                         std::string message = controls;
                         if (describe) {
                             message = help;

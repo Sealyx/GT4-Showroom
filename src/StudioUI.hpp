@@ -223,6 +223,7 @@ namespace gt4
         UnitFormat,
         CinematicAnimation,
         CinematicRotation,
+        Framing,
         Volume,
         Background,
         ShowroomStyle,
@@ -306,6 +307,8 @@ namespace gt4
         bool dealershipContext=false, dealershipLogo=false;
         bool sliderChanged = false, typeChanged=false;
         int typeSide=1;
+        int framingOffset = 50;
+        std::string framingModel;
         std::array<int, 2> volume{{64, 64}};
         bool hotspots = true;
         bool allowHotspots = true;
@@ -534,6 +537,7 @@ namespace gt4
                 rows.insert(rows.begin(), {"Music", StudioAction::None, -1, MenuBranch::Music});
                 if (styleChoice == 0) { rows.insert(rows.begin(), {"Background", StudioAction::None, -1, MenuBranch::Background}); }
                 rows.insert(rows.begin(), {"Style", StudioAction::None, -1, MenuBranch::ShowroomStyle});
+                rows.insert(rows.begin(), {"Vehicle Framing", StudioAction::None, -1, MenuBranch::Framing});
             }
             if (!categoriesEnabled) rows.erase(std::remove_if(rows.begin(),rows.end(),[](const MenuItem& row) {
                 return row.child == MenuBranch::Categories;
@@ -615,6 +619,8 @@ namespace gt4
                         }
                         return rows;
                     }
+                case MenuBranch::Framing:
+                    return {{"Zoom", StudioAction::None, 0}};
                 case MenuBranch::Volume:
                     return {{"Music", StudioAction::Volume, 0}, {"SFX", StudioAction::Volume, 1}};
                 case MenuBranch::UnitFormat:
@@ -801,6 +807,21 @@ namespace gt4
             return level == 0 ? rootItems() : branchItems(level == 1 ? childBranch() : thirdBranch());
         }
 
+        int previewChoice(MenuBranch branch, StudioAction action, int fallback = -1) const
+        {
+            if (!open || !sub || monitorFooter >= 0 || monitorDragLevel >= 0 || childBranch() != branch) {
+                return fallback;
+            }
+            const int index = monitorKeyboard && focus() == 1 ? sortRow :
+                monitorHoverLevel == 1 ? monitorHoverIndex : -1;
+            if (index < 0) {
+                return fallback;
+            }
+            const auto options = branchItems(branch);
+            return size_t(index) < options.size() && options[size_t(index)].action == action
+                ? options[size_t(index)].value : fallback;
+        }
+
         int current(int level) const
         {
             return level == 0 ? row : level == 1 ? sortRow : countryRow;
@@ -888,7 +909,7 @@ namespace gt4
         bool monitorSubWindow() const
         {
             const auto b = childBranch();
-            return b == MenuBranch::Logos || b == MenuBranch::Extras || b == MenuBranch::Display || b == MenuBranch::Volume || b == MenuBranch::Reflections || b == MenuBranch::StudioViewReflections || b == MenuBranch::Categories || b == MenuBranch::Sort;
+            return b == MenuBranch::Framing || b == MenuBranch::Logos || b == MenuBranch::Extras || b == MenuBranch::Display || b == MenuBranch::Volume || b == MenuBranch::Reflections || b == MenuBranch::StudioViewReflections || b == MenuBranch::Categories || b == MenuBranch::Sort;
         }
 
         bool monitorSelectorWindow() const
@@ -906,9 +927,15 @@ namespace gt4
         UIRect monitorSlider(int index, float w, float h) const;
         bool monitorSlide(float px, float py, float w, float h, bool down, bool pressed);
 
+        int monitorRowOffset(int level) const
+        {
+            // The model name sits above the interactive rows
+            return level == 1 && childBranch() == MenuBranch::Framing ? 1 : 0;
+        }
+
         bool sliderWindow() const
         {
-            return childBranch() == MenuBranch::Extras || childBranch() == MenuBranch::Volume;
+            return childBranch() == MenuBranch::Framing || childBranch() == MenuBranch::Extras || childBranch() == MenuBranch::Volume;
         }
 
         int extraGroup(int index) const
@@ -919,6 +946,7 @@ namespace gt4
 
         int sliderMaximum(int index) const
         {
+            if (childBranch() == MenuBranch::Framing) return 100;
             if (childBranch() == MenuBranch::Volume) {
                 return index >= 0 && index < 2 ? 64 : 0;
             }
@@ -928,6 +956,7 @@ namespace gt4
 
         int sliderValue(int index) const
         {
+            if (childBranch() == MenuBranch::Framing) return framingOffset;
             if (childBranch() == MenuBranch::Volume) {
                 return index >= 0 && index < 2 ? volume[size_t(index)] : 0;
             }
@@ -939,7 +968,7 @@ namespace gt4
         {
             value = std::clamp(value, 0, sliderMaximum(index));
             const int group = extraGroup(index);
-            int* target = childBranch() == MenuBranch::Volume && index >= 0 && index < 2
+            int* target = childBranch() == MenuBranch::Framing ? &framingOffset : childBranch() == MenuBranch::Volume && index >= 0 && index < 2
                 ? &volume[size_t(index)] : group >= 0 ? &extraChoice[size_t(group)] : nullptr;
             if (!target || *target == value) {
                 return false;

@@ -57,7 +57,7 @@ inline std::array<UIRect, 3> ContextMenu::monitorPanels(float w, float h) const
     const auto parent = out[0];
     const float childX = parent.x - 372 * s >= margin ? parent.x - 372 * s : parent.x + parent.w + 12 * s;
     if (monitorSubWindow()) {
-        out[1] = bound({childX, parent.y + 22 * s, 360 * s, (22 + 28 * std::max(size_t(1), items(1).size()) + 35) * s});
+        out[1] = bound({childX, parent.y + 22 * s, 360 * s, (22 + 28 * (monitorRowOffset(1) + std::max(size_t(1), items(1).size())) + 35) * s});
     } else {
         out[1] = bound({parent.x + parent.w * .49f,
                         parent.y + (46 + 28 * row) * s,
@@ -80,7 +80,7 @@ inline UIRect ContextMenu::monitorField(int level, int index, float w, float h) 
     const auto r = monitorPanels(w, h)[size_t(level)];
     const float s = h / 720.f;
     const float ratio = level == 0 ? .49f : .43f;
-    return {r.x + r.w * ratio, r.y + (25 + 28 * index) * s, r.w * (1 - ratio) - 12 * s, 21 * s};
+    return {r.x + r.w * ratio, r.y + (25 + 28 * (index + monitorRowOffset(level))) * s, r.w * (1 - ratio) - 12 * s, 21 * s};
 }
 
 inline UIRect ContextMenu::monitorButton(int level, int which, float w, float h) const
@@ -169,6 +169,8 @@ inline std::string ContextMenu::monitorTitle(int level) const
             return "Logos";
         case MenuBranch::Extras:
             return "Extras";
+        case MenuBranch::Framing:
+            return "Vehicle Framing";
         case MenuBranch::Volume:
             return "Volume";
         case MenuBranch::Reflections:
@@ -417,6 +419,7 @@ inline std::string ContextMenu::help() const
     if (branch == MenuBranch::CarLogo || item.action == StudioAction::CarLogo) {
         return "Use a supplied car name logo when available";
     }
+    if (branch == MenuBranch::Framing) return "Adjust the zoom for this vehicle. Changes save automatically";
     if (branch == MenuBranch::Volume || item.action == StudioAction::Volume) {
         return "Adjust the game's radio/music and sound effects volume";
     }
@@ -473,7 +476,7 @@ inline bool ContextMenu::fieldOpensWindow(int level, int index) const
         return false;
     }
     const auto b = rows[size_t(index)].child;
-    return b == MenuBranch::Display || b == MenuBranch::Logos || b == MenuBranch::Extras || b == MenuBranch::Volume || b == MenuBranch::Reflections || b == MenuBranch::StudioViewReflections || b == MenuBranch::Categories || b == MenuBranch::Sort ||
+    return b == MenuBranch::Framing || b == MenuBranch::Display || b == MenuBranch::Logos || b == MenuBranch::Extras || b == MenuBranch::Volume || b == MenuBranch::Reflections || b == MenuBranch::StudioViewReflections || b == MenuBranch::Categories || b == MenuBranch::Sort ||
            rows[size_t(index)].action == StudioAction::EnterTransFender ||
            rows[size_t(index)].action == StudioAction::EnterPhoto ||
            rows[size_t(index)].action == StudioAction::Cinematic;
