@@ -227,7 +227,7 @@ namespace gt4::liveryNative
         const Paint activePaint = s.previewPaint(e);
         prizeNative::preparingPaint = &activePaint;
         prizeNative::prepared = false;
-        auto mesh = nativePreview::snapshot(e.id, prizeNative::preparePreview);
+        auto mesh = nativePreview::snapshot(e.id, prizeNative::preparePreview, false, 0, true);
         prizeNative::preparing = nullptr;
         prizeNative::preparingPaint = nullptr;
         if (prizeNative::prepared && mesh)

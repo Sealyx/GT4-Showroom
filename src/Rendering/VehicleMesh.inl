@@ -16,6 +16,50 @@
         int component = -1;
         bool remap = false;
         std::array<char, 33> textureName{};
+        bool stockGlass = false;
+
+        bool usesBrownWindowPatch() const
+        {
+            // The stock window UVs repeat the same brown swatch across multiple atlas tiles
+            if (paint >= 0 || remap || alpha < .48f || alpha > .51f || rgb != 0xFFFFFF ||
+                _stricmp(textureName.data(), "vehiclegeneric256") != 0 || vertices.empty())
+            {
+                return false;
+            }
+            return std::all_of(vertices.begin(), vertices.end(), [](const Vertex& vertex)
+            {
+                const float u = vertex.u - std::floor(vertex.u);
+                const float v = vertex.v - std::floor(vertex.v);
+                return u >= .68f && u <= .75f && v >= .45f && v <= .51f;
+            });
+        }
+
+        bool dirtLayer() const
+        {
+            const char* name = textureName.data();
+            return _strnicmp(name, "vehiclegrunge", 13) == 0 || _strnicmp(name, "vehiclegrime", 12) == 0 ||
+                   _strnicmp(name, "vehicledirt", 11) == 0;
+        }
+
+        bool neutralWindow() const
+        {
+            if (alpha <= 0.f || alpha >= .98f || paint >= 0 || remap)
+                return false;
+            return stockGlass || _strnicmp(textureName.data(), "hotdog92glass", 13) == 0;
+        }
+
+        IDirect3DTexture9* displayTexture(bool clean) const
+        {
+            if (neutralWindow() || (clean && dirtLayer() && alpha < .98f))
+                return nullptr;
+            if (!clean)
+                return texture;
+            if (cleanTexture)
+                return cleanTexture;
+            // Some replacements use a named grime layer outside the game's dirt table
+            return dirtLayer() ? nullptr : texture;
+        }
+
     };
 
     struct Mesh
@@ -114,6 +158,8 @@
             batches = std::move(merged);
         }
 
+        float cabinHeight = 0.f;
+
         void bounds()
         {
             std::array<V3, cinematicComponentCount> partLow, partHigh;
@@ -181,6 +227,7 @@
             sectionLow.fill({1e9f, 1e9f, 1e9f});
             sectionHigh.fill({-1e9f, -1e9f, -1e9f});
             const float fullHeight = high.z - low.z;
+            cabinHeight = 0.f;
             const V3 center{(low.x + high.x) * .5f, (low.y + high.y) * .5f, low.z};
             // Even a very small model needs a full-geometry clearance envelope
             for (const auto& batch : batches)
@@ -240,6 +287,11 @@
                 for (size_t i = 0; i < sections; ++i)
                 {
                     const V3 span = sectionHigh[i] - sectionLow[i];
+                    // The van roof spans most of the body, unlike the sign or cone above it
+                    if (span.x >= width * .65f && span.y >= length * .55f)
+                    {
+                        cabinHeight = float(i + 1) * fullHeight / sections;
+                    }
                     if (span.x >= width * .65f && span.y >= std::min(length * .36f, 1.35f))
                     {
                         cabinTop = low.z + float(i + 1) * fullHeight / sections;
@@ -316,6 +368,9 @@
             }
             framingBodyLow = {bodyL[0], bodyL[1], bodyL[2]};
             framingBodyHigh = {bodyH[0], bodyH[1], bodyH[2]};
+            if (cabinHeight < fullHeight * .45f)
+                cabinHeight = framingBodyHigh.z - low.z;
+
             if (mainBodyTop > low.z + .7f)
             {
                 framingBodyHigh.z = std::min(framingBodyHigh.z, mainBodyTop);

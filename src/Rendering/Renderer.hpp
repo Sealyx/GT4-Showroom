@@ -1566,7 +1566,7 @@ namespace gt4
                         continue;
                     }
                     transforms(d, cam, (vehicle || rideHeight) ? partWorld(batch.component) : world);
-                    auto* texture = clean && batch.cleanTexture ? batch.cleanTexture : batch.texture;
+                    auto* texture = batch.displayTexture(clean);
                     d->SetTexture(0, texture);
                     d->SetSamplerState(0, D3DSAMP_ADDRESSU, batch.addressU);
                     d->SetSamplerState(0, D3DSAMP_ADDRESSV, batch.addressV);
@@ -1793,7 +1793,8 @@ namespace gt4
                         d->SetTextureStageState(roomStage, D3DTSS_ALPHAOP,
                                                 reflective ? D3DTOP_SELECTARG1 : D3DTOP_DISABLE);
                     }
-                    const uint32_t rgb = b.paint >= 0 ? paint.rgb[b.paint] : b.rgb;
+                    const bool neutralGlass = b.neutralWindow() || (clean && b.alpha < .98f && b.dirtLayer());
+                    const uint32_t rgb = neutralGlass ? 0x434A54 : (b.paint >= 0 ? paint.rgb[b.paint] : b.rgb);
                     D3DMATERIAL9 mat{};
                     mat.Diffuse = {float(rgb >> 16 & 255) / 255, float(rgb >> 8 & 255) / 255, float(rgb & 255) / 255,
                                    std::clamp(opacity * b.alpha, 0.f, 1.f)};
@@ -1809,7 +1810,7 @@ namespace gt4
                     d->SetSamplerState(0, D3DSAMP_ADDRESSV, b.addressV);
                     d->SetSamplerState(0, D3DSAMP_MIPFILTER, D3DTEXF_LINEAR);
                     d->SetSamplerState(0, D3DSAMP_MAXMIPLEVEL, 0);
-                    auto* texture = clean && b.cleanTexture ? b.cleanTexture : b.texture;
+                    auto* texture = b.displayTexture(clean);
                     d->SetTexture(0, texture);
                     d->SetTextureStageState(0, D3DTSS_COLOROP, texture ? D3DTOP_MODULATE : D3DTOP_SELECTARG2);
                     d->SetTextureStageState(0, D3DTSS_ALPHAOP, texture ? D3DTOP_MODULATE : D3DTOP_SELECTARG2);
@@ -2516,7 +2517,10 @@ namespace gt4
                         (e.kind == 0 || e.kind == 1) && !s.enthusia && !s.studioView.active && !s.photo.active;
                     const float browseMix = normalAutomobile ? (1.f - s.ui.cinematic.mix) : 0.f;
                     const int framingClass = classIndex(e.classId);
-                    const bool framingVan = e.vanBody || e.modelKey == modelNameKey("boxmaa");
+                    const bool roofSign = e.modelKey == modelNameKey("mrwhoop") || e.modelKey == modelNameKey("hotdog");
+                    const bool rancherFit = e.modelKey == modelNameKey("sandking");
+                    const float cabinHeight = roofSign ? framing->cabinHeight : framing->framingBodyHigh.z - framing->low.z;
+                    const bool framingVan = roofSign || e.vanBody || e.modelKey == modelNameKey("boxmaa");
                     const bool stagedEntry = (normalAutomobile || protectedBike) && browseEntry;
                     if (entryPreviewModel != e.id || entrySelectionStamp != s.changed ||
                         entrySessionStamp != s.opened || entryRenderableAt > s.clock)
@@ -2555,9 +2559,9 @@ namespace gt4
                     if (browseMix > 0.f)
                     {
                         const float length = std::max(framing->high.y - framing->low.y, 1.f);
-                        const float height = (framing->raisedAccessory ? framing->framingBodyHigh.z
-                                                                       : previewFramingHigh(e, *framing).z) -
-                                             framing->low.z;
+                        const float height = roofSign ? cabinHeight :
+                            (framing->raisedAccessory ? framing->framingBodyHigh.z : previewFramingHigh(e, *framing).z) -
+                                framing->low.z;
                         const float tall = ease((height / length - .31f) / .22f);
                         const float pitch = .15f + (.08f - .15f) * browseMix;
                         mainCam.focal *= 1.f + (.11f - .31f * tall) * browseMix;
@@ -2612,7 +2616,7 @@ namespace gt4
                                                 ease((measuredLength / std::max(.5f, middleLength) - 1.14f) / .18f);
                         const float bodyLength =
                             measuredLength + (std::min(measuredLength, middleLength) - measuredLength) * lengthMix;
-                        const float bodyHeight = std::max(.5f, framing->framingBodyHigh.z - framing->low.z);
+                        const float bodyHeight = std::max(.5f, cabinHeight);
                         const bool monsterProfile = e.kind == 1 || (e.kind == 0 && e.handlingDrive == '4' &&
                                                                     e.framingWheelDiameter / bodyLength >= .23f &&
                                                                     bodyHeight / bodyLength > .40f);
@@ -2862,6 +2866,13 @@ namespace gt4
                             }
                         if (e.modelKey == modelNameKey("gusion"))
                             boost *= 1.12f;
+                        // Match the reference body envelope throughout a full rotation
+                        if (rancherFit || roofSign)
+                        {
+                            const float widthFit = W * (rancherFit ? .56f : .52f) / bodyScreenWidth;
+                            const float heightFit = H * (rancherFit ? .46f : .55f) / bodyScreenHeight;
+                            boost = std::min(widthFit, heightFit);
+                        }
                         mainCam.focal *= 1.f + (std::max(.2f, boost) - 1.f) * browseMix;
                     }
                     if (protectedBike && !s.studioView.active && !s.photo.active && !s.enthusia)
@@ -2914,9 +2925,19 @@ namespace gt4
                         // Apply the shared showroom margin after each body has been fitted
                         const float showroomMix = 1.f - s.ui.cinematic.mix;
                         mainCam.focal *= 1.f - .06f * showroomMix;
+                        if (rancherFit || roofSign)
+                        {
+                            // Align the floor before the optional per-model zoom
+                            float x, floorY, depth, rhw;
+                            if (mainCam.project({}, x, floorY, depth, rhw))
+                            {
+                                const float floorLine = H * (rancherFit ? .58f : .594f);
+                                mainCam.cy += (floorLine - floorY) * showroomMix;
+                            }
+                        }
                         const float bodyHeight = framing->framingBodyHigh.z - framing->low.z;
                         const bool allowAntennaOverhang = framing->antennaUpperAccessory && bodyHeight <= 2.5f;
-                        if (!allowAntennaOverhang && framing->high.z - framing->framingBodyHigh.z > .5f)
+                        if (roofSign || (!allowAntennaOverhang && framing->high.z - framing->framingBodyHigh.z > .5f))
                         {
                             float top = mainCam.cy;
                             for (const auto& slice : framing->framingSlices)
@@ -2936,7 +2957,7 @@ namespace gt4
                                     }
                                 }
                             }
-                            const float upperMargin = H * .015f;
+                            const float upperMargin = H * (roofSign ? .055f : .015f);
                             if (top < upperMargin)
                             {
                                 const float fit = (mainCam.cy - upperMargin) / (mainCam.cy - top);
@@ -3167,23 +3188,24 @@ namespace gt4
                     }
                     carHit = {lowX, lowY, highX - lowX, highY - lowY};
                     const auto* vehicle = s.ui.cinematic.active ? &s.ui.vehicle : nullptr;
+                    const bool cleanDisplay = s.shop.washed || (!s.shop.open() && s.page != Page::Prize);
                     const float rideHeight = float(s.shop.confirmedRideHeight) * .025f;
                     if (inheritedRoom)
                     {
                         studio(d, browseBackdrop, studioTime, s.backgroundBlend, true, 1.f, photoBackdropTransform);
                         if (s.renderFloorQuality() > 0)
                             shopMirror(d, *main, mainCam, angle, paint, materialOpacity, lastCarSize, rideHeight,
-                                       s.shop.washed, s.renderFloorQuality(), vehicle);
+                                       cleanDisplay, s.renderFloorQuality(), vehicle);
                     }
                     else if (s.studioView.active)
                     {
                         studioViewRoom(d, mainCam, s.studioView, s.clock, *main, angle, paint, s.carAlpha(),
-                                       lastCarSize, vehicle, rideHeight, s.shop.washed, photoBackdropTransform);
+                                       lastCarSize, vehicle, rideHeight, cleanDisplay, photoBackdropTransform);
                     }
                     if (!s.studioView.active && s.renderFloorQuality() > 0)
                     {
                         shopMirror(d, *main, mainCam, angle, paint, materialOpacity, lastCarSize, rideHeight,
-                                   s.shop.washed, s.renderFloorQuality(), vehicle, .31f + .22f * studioSurfaceWeight,
+                                   cleanDisplay, s.renderFloorQuality(), vehicle, .31f + .22f * studioSurfaceWeight,
                                    origin);
                     }
                     if (s.photo.active)
@@ -3222,7 +3244,7 @@ namespace gt4
                              false, rideHeight, false, false, false, origin);
                     }
                     mesh(d, *main, mainCam, angle, paint, materialOpacity, lastCarSize, false, false, false, vehicle,
-                         s.studioView.active && !inheritedRoom, rideHeight, customStudio, s.shop.washed, false, origin);
+                         s.studioView.active && !inheritedRoom, rideHeight, customStudio, cleanDisplay, false, origin);
                     if (stagedEntry && opacity > 0.f && opacity < 1.f)
                     {
                         // composite the subject once so interior faces cannot stack through the body during the fade
@@ -3365,7 +3387,7 @@ namespace gt4
                                     }
                                     mesh(d, *thumb, small, thumbAngle,
                                          entries[i].paints.empty() ? Paint{} : entries[i].paints[0], carStrip, 1, false,
-                                         false, false, nullptr, false, 0, false, false, true);
+                                         false, false, nullptr, false, 0, false, true, true);
                                     d->SetRenderState(D3DRS_SCISSORTESTENABLE, FALSE);
                                     d->SetViewport(&vp);
                                     d->SetRenderState(D3DRS_ZENABLE, FALSE);

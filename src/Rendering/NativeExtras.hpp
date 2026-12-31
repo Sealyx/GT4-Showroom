@@ -451,7 +451,7 @@ namespace gt4::nativeExtras
         {
             preparedScan = false;
         }
-        auto mesh = nativePreview::snapshot(id);
+        auto mesh = nativePreview::snapshot(id, nullptr, false, 0, true);
         updateSelection();
         return mesh;
     }

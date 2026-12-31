@@ -433,7 +433,7 @@ namespace gt4::nativePreview
     }
 
     inline std::unique_ptr<Mesh> captureVehicle(void* vehicle, int id, void (*prepare)(void*) = nullptr,
-                                                bool clean = false)
+                                                bool clean = false, bool displayOnly = false)
     {
         if (!vehicle || target)
         {
@@ -469,6 +469,11 @@ namespace gt4::nativePreview
             {
                 dirt = dirtForPreview(id, game::field<float>(vehicle, 0x4B0));
             }
+        }
+        // Keep the stored level for TransFender and only clean the temporary display vehicle
+        if (displayOnly)
+        {
+            dirt = 0.f;
         }
         PreviewDirtScope dirtScope(dirt);
         // preparation can render this same vehicle again; the requested dirt must already be in force
@@ -524,6 +529,10 @@ namespace gt4::nativePreview
             vehicle,
             [&](void* subject)
             {
+                if (displayOnly || clean)
+                {
+                    game::field<float>(subject, 0x4B0) = 0.f;
+                }
                 setupMaterials(subject);
                 afterSetupDirt = game::field<float>(subject, 0x4B0);
             },
@@ -538,7 +547,7 @@ namespace gt4::nativePreview
             reinterpret_cast<void(__thiscall*)(void*)>(0x6D0E20),
             [&](void* subject)
             {
-                if (!clean || !reached)
+                if ((!clean && !displayOnly) || !reached)
                 {
                     return false;
                 }
@@ -612,7 +621,7 @@ namespace gt4::nativePreview
     }
 
     inline std::unique_ptr<Mesh> snapshot(int id, void (*prepare)(void*) = nullptr, bool clean = false,
-                                          unsigned textureLimit = 0)
+                                          unsigned textureLimit = 0, bool displayOnly = false)
     {
         if (!gta::modelReady(id))
         {
@@ -666,7 +675,7 @@ namespace gt4::nativePreview
             captureFailure = "native vehicle factory returned null";
             return prepare || !copyGeometry ? nullptr : fallback();
         }
-        auto mesh = captureVehicle(vehicle, id, prepare, clean);
+        auto mesh = captureVehicle(vehicle, id, prepare, clean, displayOnly);
         auto** vt = game::field<void**>(vehicle, 0);
         reinterpret_cast<void*(__thiscall*)(void*, unsigned)>(vt[0])(vehicle, 1);
         return mesh ? std::move(mesh) : prepare || !copyGeometry ? nullptr : fallback();

@@ -1192,7 +1192,7 @@ namespace gt4
             {
                 dirtyExtraModel = -1;
             }
-            auto mesh = selected ? nativeExtras::capture(id) : nativePreview::snapshot(id, nullptr, false, 512);
+            auto mesh = selected ? nativeExtras::capture(id) : nativePreview::snapshot(id, nullptr, false, 512, true);
             static std::set<int> wheelReports;
             if (nativePreview::lastModel == id && wheelReports.size() < 1000 && wheelReports.insert(id).second &&
                 (nativePreview::lastSources || id == 554))

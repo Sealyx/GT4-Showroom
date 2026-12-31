@@ -86,8 +86,8 @@
                 gta::read(uintptr_t(tex) + 0x10, textureName);
             }
             textureName[32] = 0;
-            const bool plate =
-                blankPreviewPlate(textureName.data(), node, tex && tex == c.plateTexture, material == c.plateMaterial);
+            const bool plate = blankPreviewPlate(textureName.data(), node, tex && tex == c.plateTexture,
+                                                 material == c.plateMaterial);
             const uint32_t rgba = field<uint32_t>(material, 4);
             const uint32_t rgb = ((rgba & 255) << 16) | (rgba & 0xFF00) | ((rgba >> 16) & 255);
             b.rgb = previewMaterialColor(rgb);
@@ -280,6 +280,7 @@
             }
             else
             {
+                b.stockGlass = b.usesBrownWindowPatch();
                 c.out->batches.push_back(std::move(b));
             }
         };
