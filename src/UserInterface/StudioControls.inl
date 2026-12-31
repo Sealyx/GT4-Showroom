@@ -162,11 +162,6 @@
         {
             const auto& entry = entries[state.selected];
             ui.menu.setVehicleKind(entry.kind, entry.classId);
-            ui.menu.framingModel = entry.title.empty() ? entry.name : entry.title;
-            if (ui.menu.framingModel.empty())
-            {
-                ui.menu.framingModel = framingSection(entry);
-            }
             ui.menu.framingOffset = entry.framingPercent - 50;
         }
         ui.menuDealershipLogo = ui.dealershipLogo;
@@ -944,6 +939,10 @@
                                         30 * scale};
                     if ((moved || click) && button.contains(state.pointerX * W, state.pointerY * H))
                     {
+                        if (!click)
+                        {
+                            state.highlightChanged(picker.confirmChoice, i);
+                        }
                         picker.confirmChoice = i;
                         clicked = click;
                     }
@@ -981,11 +980,16 @@
             }
             if (keyboard.open)
             {
+                const int previousKey = keyboard.selected;
                 keyboard.changeCharacters(pad.previousHotspot, pad.nextHotspot, tick);
                 if (leftPress || rightPress)
                     keyboard.move(int(rightPress) - int(leftPress), 0);
                 if (upPress || downPress)
                     keyboard.move(0, int(downPress) - int(upPress));
+                if (!accept && !click)
+                {
+                    state.highlightChanged(previousKey, keyboard.selected);
+                }
                 int action = 0;
                 if (accept && pad.accept)
                     action = keyboard.type(picker.query);
@@ -1083,7 +1087,7 @@
                     for (int i = picker.firstRow * 4; i < int(list.size()) && i < (picker.firstRow + 4) * 4; ++i)
                         if (picker.cell(W, H, i).contains(px, py))
                         {
-                            if (picker.selected != i)
+                            if (picker.cancelHot || picker.selected != i)
                             {
                                 picker.selected = i;
                                 state.cue = Cue::Move;
@@ -1187,6 +1191,10 @@
                 if ((moved || click) && scene.button(i, W, H).contains(
                                             state.pointerX * W - scene.entryOffset(state.clock, W), state.pointerY * H))
                 {
+                    if (!click)
+                    {
+                        state.highlightChanged(scene.choice, i);
+                    }
                     scene.choice = i;
                     clicked = click;
                     state.ui.dock = false;
@@ -1208,10 +1216,19 @@
             const auto button = renderer.tutorialButton(W, H, state);
             if ((moved || click) && button.w > 0)
             {
-                state.tutorialFocus = button.contains(state.pointerX * W, state.pointerY * H);
+                const bool hovered = button.contains(state.pointerX * W, state.pointerY * H);
+                if (hovered && !click && !state.tutorialFocus)
+                {
+                    state.highlightChanged(-1, 0);
+                }
+                state.tutorialFocus = hovered;
             }
             if (upPress || downPress || leftPress || rightPress)
             {
+                if (!state.tutorialFocus)
+                {
+                    state.highlightChanged(-1, 0);
+                }
                 state.tutorialFocus = true;
             }
             if (goBack || ((accept || (click && button.w > 0)) && state.tutorialFocus))
@@ -1391,37 +1408,50 @@
             if (state.hotspotsEnabled() && (previousHotspot || nextHotspot ||
                                             (click && !photo.panel(W, H).contains(px, py) && !tools.contains(px, py))))
                 photo.visuals = false;
+            if (moved || click || rDown)
+                photo.settingHelpUntil = 0;
+            if (upPress || downPress || leftPress || rightPress || accept)
+                photo.settingHelpUntil = state.clock + 4.;
             if (photo.visuals && !photo.hidden)
             {
                 const int count = photo.visualCount();
+                const int previousRow = photo.row;
+                const int previousSide = photo.side;
                 if (upPress || downPress)
                 {
-                    photo.row = (photo.row + int(downPress) - int(upPress) + count) % count;
+                    const int next = (photo.row + int(downPress) - int(upPress) + count) % count;
+                    photo.row = next;
                     photo.side = 1;
                 }
                 int direction = int(rightPress) - int(leftPress);
                 bool selected = accept;
                 if (moved || click)
                 {
-                    photo.side = 0;
+                    bool overRow = false;
                     for (int i = 0; i < count; ++i)
                     {
-                        const auto b = photo.visualItem(W, H, i);
-                        if (!b.contains(state.pointerX * W, state.pointerY * H))
+                        if (!photo.visualItem(W, H, i).contains(px, py))
                             continue;
-                        photo.row = i;
-                        if (photo.visualArrow(W, H, i, -1).contains(px, py))
-                            photo.side = -1;
-                        else if (photo.visualArrow(W, H, i, 1).contains(px, py))
-                            photo.side = 1;
-                        if (click && photo.side)
+                        overRow = true;
+                        const int arrow = photo.visualArrow(W, H, i, -1).contains(px, py) ? -1
+                                          : photo.visualArrow(W, H, i, 1).contains(px, py) ? 1 : 0;
+                        if (i != photo.row || arrow)
+                        {
+                            photo.row = i;
+                            photo.side = arrow;
+                        }
+                        if (click && arrow)
                         {
                             selected = true;
-                            direction = photo.side;
+                            direction = arrow;
                         }
                         break;
                     }
+                    if (!overRow)
+                        photo.side = 0;
                 }
+                if (previousRow != photo.row || (photo.side && previousSide != photo.side))
+                    state.cue = Cue::Move;
                 if ((selected || direction) && photo.row < count)
                     state.adjustPhotoVisual(photo.row, direction ? direction : 1);
                 if (selected || direction)
@@ -1671,20 +1701,18 @@
                 return;
             }
             const int buttonCount = state.reviewButtons();
+            const int previousChoice = state.reviewChoice;
             if (leftPress || upPress)
             {
                 state.reviewChoice =
                     state.reviewChoice < 0 ? buttonCount - 1 : (state.reviewChoice + buttonCount - 1) % buttonCount;
-                state.cue = Cue::Move;
             }
             if (rightPress || downPress)
             {
                 state.reviewChoice = (state.reviewChoice + 1) % buttonCount;
-                state.cue = Cue::Move;
             }
             if (moved || click)
             {
-                const int previous = state.reviewChoice;
                 state.reviewChoice = -1;
                 for (int i = 0; i < buttonCount; ++i)
                 {
@@ -1693,10 +1721,6 @@
                     if (button.contains(state.pointerX * W, state.pointerY * H))
                     {
                         state.reviewChoice = i;
-                        if (previous != i)
-                        {
-                            state.cue = Cue::Move;
-                        }
                         if (click)
                         {
                             state.chooseSpawnReview(static_cast<ReviewChoice>(i));
@@ -1706,6 +1730,7 @@
                     }
                 }
             }
+            state.highlightChanged(previousChoice, state.reviewChoice);
             if (accept && state.reviewChoice >= 0)
             {
                 state.chooseSpawnReview(static_cast<ReviewChoice>(state.reviewChoice));
@@ -1774,6 +1799,7 @@
             }
             if (!state.ui.footerHidden && (moved || click))
             {
+                const int previousTarget = m.audibleTarget();
                 m.monitorKeyboard = false;
                 m.monitorHover = true;
                 m.monitorHoverLevel = m.monitorHoverIndex = m.monitorFooter = -1;
@@ -1793,6 +1819,10 @@
                         m.monitorFooterLevel = 1;
                         m.monitorFooter = i;
                     }
+                }
+                if (!click)
+                {
+                    state.highlightChanged(previousTarget, m.audibleTarget());
                 }
             }
             if (upPress || downPress)
@@ -1937,7 +1967,13 @@
         {
             auto& m = state.ui.menu;
             const int previousTarget = m.audibleTarget();
-            const auto previous = std::make_tuple(m.open, m.sub, m.focus(), m.monitorPicker);
+            const auto panelState = [&m]()
+            {
+                return std::make_tuple(m.open, m.sub, m.focus(), m.monitorPicker,
+                                       m.sub ? m.childBranch() : MenuBranch::None,
+                                       m.monitorPicker ? m.thirdBranch() : MenuBranch::None);
+            };
+            const auto previous = panelState();
             if (goBack)
             {
                 m.monitorDragLevel = m.sliderDrag = -1;
@@ -2034,7 +2070,7 @@
             {
                 requestStudioAction(m.click(state.pointerX * W, state.pointerY * H, W, H, state.ui.favoritesOnly));
             }
-            const auto current = std::make_tuple(m.open, m.sub, m.focus(), m.monitorPicker);
+            const auto current = panelState();
             const int target = m.audibleTarget();
             if (state.cue == Cue::None)
             {
@@ -2077,7 +2113,9 @@
             if (hasHotspots && (previousHotspot || nextHotspot))
             {
                 const auto points = renderer.hotspots(*mesh, v);
+                const int previousFocus = v.focus;
                 v.focus = points.cycle(v.focus, previousHotspot ? -1 : 1);
+                state.highlightChanged(previousFocus, v.focus);
                 state.ui.dock = true;
                 state.ui.pointerMoved = state.clock;
             }

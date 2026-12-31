@@ -1374,6 +1374,14 @@ namespace gt4
         float pointerX = .5f, pointerY = .79f;
         bool pointerVisible = true;
         Cue cue = Cue::None;
+
+        void highlightChanged(int previous, int next)
+        {
+            if (next >= 0 && previous != next && cue == Cue::None)
+            {
+                cue = Cue::Move;
+            }
+        }
         std::string status;
         bool searching = false, searchFailed = false;
         std::string query, searchNotice;

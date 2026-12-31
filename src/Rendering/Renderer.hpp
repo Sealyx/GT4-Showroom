@@ -1,4 +1,5 @@
 #pragma once
+#include "TextureSnapshot.hpp"
 #include "../Presentation.hpp"
 #define WIN32_LEAN_AND_MEAN
 #define NOMINMAX
@@ -48,6 +49,7 @@ namespace gt4
 // can't make this compatible with skygfx sorry, tried my best
 {
 #include "VehicleMesh.inl"
+#include "BodyWash.inl"
 
     struct ScreenVertex
     {
@@ -3992,7 +3994,7 @@ namespace gt4
                         drawHotspots(d, *main, s.ui.vehicle, s.carAlpha());
                     }
                     keyboardPanel(d, W, H, s);
-                    studioMenu(d, W, H, s);
+                    studioMenu(d, W, H, s, e);
                     if (s.postSelectionCinematic && s.ui.cinematic.active && !s.appearanceReady && !s.ui.menu.open &&
                         s.spawnReview == SpawnReview::None && !s.tutorialOpen())
                     {

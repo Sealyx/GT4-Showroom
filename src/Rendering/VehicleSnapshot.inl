@@ -231,6 +231,23 @@
                     }
                 }
             }
+            if (b.texture && !b.cleanTexture && b.paint >= 0 && stockBodyGrime(b.textureName.data()))
+            {
+                for (const auto& prior : c.out->batches)
+                {
+                    if (prior.texture == b.texture && prior.cleanTexture && stockBodyGrime(prior.textureName.data()))
+                    {
+                        b.cleanTexture = prior.cleanTexture;
+                        b.cleanTexture->AddRef();
+                        break;
+                    }
+                }
+                if (!b.cleanTexture)
+                {
+                    b.cleanTexture = washedBodyMap(device(), b, c.textures.bytes);
+                    c.out->textureBytes = c.textures.bytes;
+                }
+            }
             enumerate(
                 [&](uint16_t ia, uint16_t ib, uint16_t ic)
                 {

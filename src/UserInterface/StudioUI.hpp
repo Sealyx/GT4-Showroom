@@ -328,7 +328,6 @@ namespace gt4
         bool sliderChanged = false, typeChanged = false;
         int typeSide = 1;
         int framingOffset = 50;
-        std::string framingModel;
         std::array<int, 2> volume{{64, 64}};
         bool hotspots = true;
         bool allowHotspots = true;

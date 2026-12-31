@@ -429,6 +429,47 @@ namespace gt4
             return -1;
         }
 
+        double settingHelpUntil = 0;
+
+        const char* settingHelp() const
+        {
+            if (!visuals)
+            {
+                static constexpr const char* camera[]{
+                    "Zoom in or out without moving the camera",
+                    "Change how much of the scene fits in the frame",
+                    "Tilt the camera and background together",
+                    "Choose the aspect ratio of the saved image",
+                    "Choose a slot for saving or loading a camera preset",
+                    "Save the current camera setup to the selected slot",
+                    "Restore the camera setup from the selected slot",
+                    "Save an image using the current framing and aspect ratio",
+                    "Return to the previous screen"};
+                return row >= 0 && row < rowCount ? camera[row] : "";
+            }
+            if (row < 0 || row >= visualCount())
+                return "";
+            const int key = studioViewContext ? visualRows[size_t(row)] : row;
+            if (key == (studioViewContext ? 10 : 7))
+                return "Show or hide interactive points on the vehicle";
+            if (!studioViewContext)
+            {
+                static constexpr const char* showroom[]{
+                    "Choose the background for this shot", "Choose the showroom style for this shot",
+                    "Pause or resume background animation", "Pause or resume vehicle rotation",
+                    "Show or hide shadows beneath the vehicle", "Adjust reflection quality on the floor",
+                    "Adjust reflection quality on the vehicle"};
+                return key >= 0 && key < 7 ? showroom[key] : "";
+            }
+            static constexpr const char* studio[]{
+                "Choose the studio background for this shot", "Change the background color",
+                "Change the studio floor color", "Choose a studio lighting preset",
+                "Pause or resume background animation", "Pause or resume vehicle rotation",
+                "Show or hide shadows beneath the vehicle", "Adjust reflection quality on the floor",
+                "Adjust reflection quality on the vehicle", "Switch between static and animated backgrounds"};
+            return key >= 0 && key < 10 ? studio[key] : "";
+        }
+
         std::string help(double now, bool controller) const
         {
             static constexpr const char* keyboard[]{

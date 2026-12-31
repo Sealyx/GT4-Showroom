@@ -303,10 +303,10 @@
         }
         if (shop.page == ShopPage::Suspension)
         {
+            const int previousHeight = shop.rideHeight;
             if (horizontal || vertical)
             {
                 shop.rideHeight = std::clamp(shop.rideHeight + horizontal - vertical, shopLiftMin, shopLiftMax);
-                moveCue();
             }
             if (!held)
             {
@@ -322,11 +322,11 @@
                 const float amount =
                     std::clamp((shopLiftBottom - state.pointerY) / (shopLiftBottom - shopLiftTop), 0.f, 1.f);
                 const int height = shopLiftMin + int(std::lround(amount * (shopLiftMax - shopLiftMin)));
-                if (height != shop.rideHeight)
-                {
-                    shop.rideHeight = height;
-                    moveCue();
-                }
+                shop.rideHeight = height;
+            }
+            if (previousHeight != shop.rideHeight)
+            {
+                moveCue();
             }
             if (accept)
             {

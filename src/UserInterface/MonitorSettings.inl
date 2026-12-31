@@ -331,7 +331,7 @@
             {
                 return studioViewPaused ? "Paused" : "Playing";
             }
-            if (branch == MenuBranch::Hotspots)
+            if (branch == MenuBranch::Hotspots || item.action == StudioAction::Hotspots)
             {
                 return hotspots ? "On" : "Off";
             }
@@ -437,9 +437,11 @@
             return "Choose the lighting color for the animated studio";
         }
         if (branch == MenuBranch::StudioViewReflections || item.action == StudioAction::StudioViewReflections)
-        {
-            return "Show or hide the vehicle reflection on the studio floor";
-        }
+            return "Choose the quality of floor and vehicle reflections";
+        if (branch == MenuBranch::StudioViewFloorReflections || item.action == StudioAction::StudioViewFloorReflections)
+            return "Adjust the quality of the vehicle reflection on the floor";
+        if (branch == MenuBranch::StudioViewVehicleReflections || item.action == StudioAction::StudioViewVehicleReflections)
+            return "Adjust the quality of reflections on the vehicle";
         if (branch == MenuBranch::StudioViewShadows || item.action == StudioAction::StudioViewShadows)
         {
             return "Show or hide the vehicle shadow in the studio";
@@ -448,7 +450,7 @@
         {
             return "Pause or resume vehicle rotation without changing the selected studio";
         }
-        if (branch == MenuBranch::Hotspots)
+        if (branch == MenuBranch::Hotspots || item.action == StudioAction::Hotspots)
         {
             return "Show interactive hotspots on the vehicle";
         }
@@ -490,6 +492,14 @@
         {
             return "Choose the order of the vehicle list";
         }
+        if (branch == MenuBranch::SortId)
+            return "Sort vehicles by model ID, lowest or highest first";
+        if (branch == MenuBranch::SortName)
+            return "Sort vehicles by model name, A to Z or Z to A";
+        if (branch == MenuBranch::SortTopSpeed)
+            return "Sort vehicles by top speed, slowest or fastest first";
+        if (branch == MenuBranch::SortPrice)
+            return "Sort vehicles by price, lowest or highest first";
         if (branch == MenuBranch::Countries || item.action == StudioAction::FilterCountry)
         {
             return "Show vehicles from the selected country";
@@ -528,6 +538,10 @@
         {
             return "Use a supplied car name logo when available";
         }
+        if (branch == MenuBranch::ShowroomStyle || item.action == StudioAction::ShowroomStyle)
+            return "Choose the showroom layout and presentation style";
+        if (level > 0 && childBranch() == MenuBranch::Framing)
+            return "Zoom in or out for this vehicle. Changes save automatically";
         if (branch == MenuBranch::Framing)
             return "Adjust the zoom for this vehicle. Changes save automatically";
         if (branch == MenuBranch::Volume || item.action == StudioAction::Volume)
@@ -554,6 +568,23 @@
         if (branch == MenuBranch::VehFuncsExtra || item.action == StudioAction::VehFuncsExtra)
         {
             return "Preview and apply one VehFuncs extra configuration";
+        }
+        if (level == 2 && childBranch() == MenuBranch::Sort)
+        {
+            const bool ascending = index == 0;
+            switch (thirdBranch())
+            {
+                case MenuBranch::SortId:
+                    return ascending ? "Show the lowest model IDs first" : "Show the highest model IDs first";
+                case MenuBranch::SortName:
+                    return ascending ? "Sort model names from A to Z" : "Sort model names from Z to A";
+                case MenuBranch::SortTopSpeed:
+                    return ascending ? "Show the slowest vehicles first" : "Show the fastest vehicles first";
+                case MenuBranch::SortPrice:
+                    return ascending ? "Show the least expensive vehicles first" : "Show the most expensive vehicles first";
+                default:
+                    break;
+            }
         }
         switch (item.action)
         {
@@ -605,7 +636,7 @@
 
     inline int ContextMenu::audibleTarget() const
     {
-        if (!open || monitorDragLevel >= 0 || monitorHeaderHover)
+        if ((!open && !selectionExtras) || monitorDragLevel >= 0 || (!selectionExtras && monitorHeaderHover))
         {
             return -1;
         }

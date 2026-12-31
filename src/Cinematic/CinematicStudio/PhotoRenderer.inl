@@ -144,12 +144,17 @@
                 }
             }
             // keep the same footer and reveal as browsing; short pages leave the type at its normal size
-            const auto message = !photo.status.empty() && s.clock < photo.statusUntil
-                                     ? photo.status
-                                     : photo.help(s.clock, s.ui.controllerUsed);
+            const bool statusVisible = !photo.status.empty() && s.clock < photo.statusUntil;
+            const float px = s.pointerX * W, py = s.pointerY * H;
+            const bool hover = s.pointerVisible && !s.ui.controllerUsed && photo.row >= 0 &&
+                               (photo.visuals ? photo.row < photo.visualCount() &&
+                                                    photo.visualItem(W, H, photo.row).contains(px, py)
+                                              : photo.row < StudioViewPhoto::rowCount &&
+                                                    photo.choice(W, H, photo.row).contains(px, py));
+            const char* hint = hover || s.clock < photo.settingHelpUntil ? photo.settingHelp() : "";
+            const auto message = statusVisible ? photo.status : *hint ? std::string(hint) : photo.help(s.clock, s.ui.controllerUsed);
             rect(d, 0, H * .907f + footerDrop, W, H * .093f, 0xFF000000);
-            const bool description = !photo.status.empty() && s.clock < photo.statusUntil;
-            drawFooterText(d, W, H, message, description, s.clock);
+            drawFooterText(d, W, H, message, statusVisible || *hint, s.clock);
             if (s.pointerVisible && !s.ui.controllerUsed)
             {
                 cursor(d, s.pointerX * W, s.pointerY * H, scale * .85f, 1);

@@ -1,4 +1,4 @@
-        void monitorSettings(IDirect3DDevice9* d, float W, float H, const Model& s, bool extrasOnly = false,
+        void monitorSettings(IDirect3DDevice9* d, float W, float H, const Model& s, const Entry& entry, bool extrasOnly = false,
                              float panelAlpha = 1, float panelOffset = 0)
         {
 #ifdef BODY_REVIEW
@@ -44,8 +44,9 @@
                     auto nameField = shift(m.monitorField(level, 0, W, H));
                     nameField.y = top + 3 * scale;
                     monitorBevel(d, nameField, alpha, scale, false, false, false);
-                    text(d, m.framingModel, nameField.x + 9 * scale, nameField.y + 3.4f * scale,
-                         fitted(m.framingModel, 13.5f * scale, nameField.w - 18 * scale, true), color(0x08080C, alpha),
+                    const auto caption = vehicleCaption(entry, s.ui);
+                    text(d, caption, nameField.x + 9 * scale, nameField.y + 3.4f * scale,
+                         fitted(caption, 13.5f * scale, nameField.w - 18 * scale, true), color(0x08080C, alpha),
                          false, 0, true);
                 }
                 for (int i = 0; i < count; ++i)
@@ -207,21 +208,21 @@
             }
         }
 
-        void studioMenu(IDirect3DDevice9* d, float W, float H, const Model& s)
+        void studioMenu(IDirect3DDevice9* d, float W, float H, const Model& s, const Entry& entry)
         {
             if (s.ui.menu.open && !s.ui.menu.selectionExtras && !s.purchase.active())
-                monitorSettings(d, W, H, s);
+                monitorSettings(d, W, H, s, entry);
             else if (!s.ui.cinematic.active && s.selectionPanelAlpha(Page::Extras) > .001f)
             {
                 const auto& motion = s.selectionPanels[2];
-                monitorSettings(d, W, H, s, true, s.selectionPanelAlpha(Page::Extras),
+                monitorSettings(d, W, H, s, entry, true, s.selectionPanelAlpha(Page::Extras),
                                 motion.visible ? 0 : s.selectionPanelOffset(Page::Extras, H / 720.f));
             }
         }
 
         void keyboardPanel(IDirect3DDevice9* d, float W, float H, const Model& s)
         {
-            if ((!s.searching && !s.plateOpen) || !s.ui.keyboard.open)
+            if ((!s.searching && !s.plateOpen && !s.countryPicker.open) || !s.ui.keyboard.open)
             {
                 return;
             }
