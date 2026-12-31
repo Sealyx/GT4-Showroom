@@ -111,7 +111,7 @@ Sort By opens a Settings panel with Model ID, Model Name and Top Speed dropdowns
 
 ## Editable tracks and Prologue navigation assets
 
-Showroom audio uses `GT4Showroom/audio/track-1.wav` through `track-28.wav`. Tracks 1�8 are supplied; slots 9�28 accept custom PCM WAV tracks. Only existing files appear in Music choices, labeled Track N. Missing or out-of-range INI selections fall back to Track 1. Keyboard music stays in settings.ini [Main]; dealerships keep their separate Music entries in GT4Showroom.ini.
+Showroom audio uses `GT4Showroom/audio/track-1.wav` through `track-28.wav`. Tracks 1-8 are supplied; slots 9-28 accept custom PCM WAV tracks. Only existing files appear in Music choices, labeled Track N. Missing or out-of-range INI selections fall back to Track 1. Keyboard music stays in settings.ini [Main]; dealerships keep their separate Music entries in GT4Showroom.ini.
 
 The editable `icons.txd` textures `prologue-arrow-left` and `prologue-arrow-right` supply the Prologue thumbnail navigation arrows; `prologue-dot` supplies its gray/orange browsing indicators. The renderer controls tint, flickering and movement. Existing icon textures are preserved; no additional loose PNG folder is needed.
 
@@ -123,42 +123,10 @@ The editable `icons.txd` textures `prologue-arrow-left` and `prologue-arrow-righ
 Variants precede Colors in both styles. Use left/right, mouse wheel or the side arrows, then RETURN to continue. Backspace from Colors returns to Variants; returning to main browsing restores the base vehicle. Each variant uses its own paints, liveries, extras and purchase price. A variant marked `ignore` in vehicle data inherits its base class. Existing valid classes remain unchanged.
 
 
-### Editable settings and purchase prices
+## Editable settings and purchase prices
 
 Asset-folder INIs are stored in `GT4Showroom/settings/`: `settings.ini`, `variants.ini`, personal `favorites.ini` when populated, and `prize-vanilla.ini` and `prize-addon.ini`. Optional `vehicles.ini` metadata also belongs there. The main `GT4Showroom.ini` stays beside the ASI. On upgrade, old asset-root INIs are moved automatically; an existing destination retains its values and receives missing keys. Empty Favorites files are not generated.
 
 `prize-vanilla.ini` and `prize-addon.ini` overrides dealership purchase prices in whole US dollars. A section accepts the native model name or installed numeric model ID. Example: `[cheetah]` with `Prize=208,400`. Within each file, a matching numeric-ID section takes priority over a name section. Valid add-on-file overrides take priority over the vanilla file. The supplied add-on file is empty. Negative, malformed or overflowing amounts are ignored. Missing overrides use the existing native handling price, including add-on vehicles. Reopen the showroom after editing. Display, invoice and payment all use the selected vehicle's resolved price. Keyboard and Wang Cars free spawning remain free.
 
 The supplied 212 original-model entries are editable estimates in 1992-era US dollars, inspired by comparable real vehicles and period price anchors. Fictional hybrids, used classics, prototypes and special equipment do not have a single exact real-world retail price; their values are explicitly estimates. Installed replacements may use the original model name while depicting a different vehicle, so adjust their entries as appropriate.
-
-Photo Lab remembers its own FOV, zoom, roll, orbit, pan and ratio for the current inspection session. Returning to Cinematic restores Cinematic's own camera framing. Reopening Photo Lab restores the saved photo setup; a short RMB click only changes panel focus and does not orbit the camera.
-
-Roll rotates the complete Photo Lab scene, including the backdrop and floor. Photo camera changes remain separate from Cinematic.
-
-Category dropdowns begin with an All Classes or All Countries checkbox and a separator. Select it to enable every category at once; individual options remain limited to populated classes and registered countries with vehicles.
-
-Keyboard and dealership exits fade showroom music out over approximately half a second. The closing sound plays independently of the scene fade so its tail remains uninterrupted.
-
-Thumbnail capture continues when a full private selected preview remains cached after native model streaming unloads it. Cold captures and full-resolution upgrades retain selected-model priority. Native livery captures and customization discovery request unloaded models before using native vehicle data.
-
-Monster trucks use wider framing. BF Injection, Bandito, Kart and RC Bandit use the compact utility framing envelope.
-
-Two-door passenger cars use a slightly wider browsing fit, identified from captured front-door geometry without rear doors. Cargo, van, monster and open utility framing profiles remain separate.
-
-Keyboard showroom spawning is available during missions. Dealership markers block mission access with an explanatory notification; wanted-level and story gates still apply.
-
-Pickups, registered vans, tall people carriers and campers use wider browsing framing based on body dimensions, roof proportions and vehicle metadata. This includes Sadler and does not depend on a model-name list.
-
-Dealership Sort by includes Price ascending/descending and saves its independent DealershipSortMode in settings/settings.ini. Missing prices sort last. Keyboard order is retained separately.
-
-The Variants stage shows its Michroma instruction below the vehicle, without an upper heading or dealership price. Insufficient vehicle funds prevent continuing to Colors, show a Purchase notice without replacing footer controls and use the standard error cue. Existing customization budget failures use the same error cue.
-
-Photo Lab entry/return invalidates reflection captures so temporary environments cannot remain cached when animation is frozen. All Countries and All Classes indicators remain independently selected until an option in their respective group is deselected.
-
-Bunger uses a wider body framing envelope so its thin antenna and short novelty body do not produce an excessively close browsing fit.
-
-Boxmaa shares Boxman's van framing profile without changing its native vehicle registration. Gusion uses a closer browsing fit while retaining its crane geometry.
-
-Showroom entry starts the footer with controls. Selecting a different vehicle immediately restarts its five-second handling-data interval, followed by controls. Search/filter changes follow the same priority; rebuilding the list around the same selected vehicle does not restart it. Prologue retains its controls-only footer.
-
-Showroom entry starts the footer with controls. Selecting a different vehicle immediately restarts its five-second handling-data interval, followed by controls. Search/filter changes follow the same priority; rebuilding the list around the same selected vehicle does not restart it. Prologue retains its controls-only footer.
