@@ -71,6 +71,34 @@ namespace gt4
         return (DWORD(std::clamp(a * uiFade, 0.f, 1.f) * 255) << 24) | (c(16) << 16) | (c(8) << 8) | c(0);
     }
 
+    struct EngineFigures
+    {
+        std::string power, torque;
+    };
+
+    inline EngineFigures engineFigures(const Entry& e)
+    {
+        // Presentation-only game-performance figures; native handling is never modified
+        const bool powerValid = e.handlingValid && std::isfinite(e.handlingMass) &&
+                                e.handlingMass > 0 && std::isfinite(e.handlingAcceleration) &&
+                                e.handlingAcceleration > 0 && std::isfinite(e.topSpeed) &&
+                                e.topSpeed > 0;
+        if (!powerValid || (!e.power.empty() && !e.torque.empty()))
+        {
+            return {e.power, e.torque};
+        }
+        const double power =
+            std::clamp(double(e.handlingMass) * std::max(0.f, e.handlingAcceleration) * .25 *
+                           (std::max(0.f, e.topSpeed) / 7.2) / 745.7,
+                       0., 5000.);
+        const double band = e.handlingEngine == 'D' ? 2800. : e.kind == 9 ? 9000. : 6000.;
+        const double torque = power * 7121. / band / 9.80665;
+        char powerText[64]{}, torqueText[64]{};
+        std::snprintf(powerText, sizeof(powerText), "%.0f BHP / %.0f rpm", power, band);
+        std::snprintf(torqueText, sizeof(torqueText), "%.2f kgfm / %.0f rpm", torque, band * .7);
+        return {e.power.empty() ? powerText : e.power, e.torque.empty() ? torqueText : e.torque};
+    }
+
     class Renderer
     {
         VehicleLogos logos;
@@ -867,6 +895,11 @@ namespace gt4
         void setShopLogo(const std::filesystem::path& path)
         {
             shopAssetRoot = path.extension() == L".txd" ? path.parent_path() : path.parent_path().parent_path();
+            iconDictionary.prime(assetPath(shopAssetRoot / L"icons.txd"));
+            shopArtworkDictionary.useFallback(iconDictionary);
+            tutorialArtworkDictionary.useFallback(iconDictionary);
+            buttonArtwork.useFallback(iconDictionary);
+            backgroundArtwork.useFallback(iconDictionary);
             backgroundArtwork.setPath(assetPath(shopAssetRoot / L"backgrounds.txd"));
             buttonArtwork.setPath(assetPath(shopAssetRoot / L"buttons.txd"));
             shopLogoPath = assetPath(shopAssetRoot / L"transfender.txd");
@@ -922,11 +955,17 @@ namespace gt4
             if (std::filesystem::path(path).extension() == L".txd")
             {
                 IconDictionary dictionary;
+                dictionary.useFallback(iconDictionary);
                 unsigned w = 0, h = 0;
                 std::vector<uint32_t> pixels;
                 if (!dictionary.pixels(std::filesystem::path(path), "congratulations", w, h, pixels) ||
                     uint64_t(w) * h > 4194304)
-                    return false;
+                {
+                    w = 1024;
+                    h = 768;
+                    if (!dictionary.missing(w, h, pixels))
+                        return false;
+                }
                 prizePixels = std::move(pixels);
                 prizeWidth = w;
                 prizeHeight = h;
@@ -1303,7 +1342,7 @@ namespace gt4
                     const float shift =
                         index >= IndustrialGarageBackground && floorVisible ? floorY / cam.h - .56f : floorShift;
                     const bool edited =
-                        alpha > 0.f && wallTexture &&
+                        alpha > 0.f &&
                         backgroundArtwork.draw(d, cam.w, cam.h, index, .56f + shift, alpha, frameSerial, transform);
                     if (alpha > 0.f &&
                         (edited || studioSurfaces.draw(d, cam.w, cam.h, index - StaticBackground, shift, seconds, alpha,
@@ -3794,27 +3833,14 @@ namespace gt4
                         }
                         if (prologueLabels && s.page != Page::Variant)
                         {
-                            // Presentation-only game-performance figures; native handling is never modified
-                            const bool powerValid = e.handlingValid && std::isfinite(e.handlingMass) &&
-                                                    e.handlingMass > 0 && std::isfinite(e.handlingAcceleration) &&
-                                                    e.handlingAcceleration > 0 && std::isfinite(e.topSpeed) &&
-                                                    e.topSpeed > 0;
-                            const double power =
-                                std::clamp(double(e.handlingMass) * std::max(0.f, e.handlingAcceleration) * .25 *
-                                               (std::max(0.f, e.topSpeed) / 7.2) / 745.7,
-                                           0., 5000.);
-                            const double band = e.handlingEngine == 'D' ? 2800. : e.kind == 9 ? 9000. : 6000.;
-                            const double torque = power * 7121. / band / 9.80665;
-                            char powerText[64]{}, torqueText[64]{};
-                            std::snprintf(powerText, sizeof(powerText), "%.0f BHP / %.0f rpm", power, band);
-                            std::snprintf(torqueText, sizeof(torqueText), "%.2f kgfm / %.0f rpm", torque, band * .7);
+                            const auto figures = engineFigures(e);
                             const std::string values[4] = {
                                 e.handlingDrive == '4'   ? "4WD"
                                 : e.handlingDrive == 'F' ? "FF"
                                 : e.handlingDrive == 'R' ? "2WD"
                                                          : "--",
-                                e.power.empty() ? (powerValid ? powerText : "Power unavailable") : e.power,
-                                e.torque.empty() ? (powerValid ? torqueText : "Torque unavailable") : e.torque,
+                                figures.power.empty() ? "Power unavailable" : figures.power,
+                                figures.torque.empty() ? "Torque unavailable" : figures.torque,
                                 std::to_string(int(e.handlingMass)) + " kg"};
                             const float xs[4] = {.045f, .155f, .45f, .81f}, ws[4] = {.10f, .285f, .35f, .145f};
                             for (int i = 0; i < 4; ++i)
@@ -3844,7 +3870,7 @@ namespace gt4
                         if (s.showDealerPrices && s.interfaceReveal > 0 && !entries.empty())
                         {
                             if (s.page != Page::Variant && !prologueLabels)
-                                drawVehicleAccount(d, W, scale, e, paint, s.dealerBalance);
+                                drawVehicleAccount(d, W, scale, e, paint, s.dealerBalance, s);
                             if (e.price >= 0 && s.page != Page::Variant)
                             {
                                 const float x = (prologueLabels ? 87.f : 63.f) * scale;

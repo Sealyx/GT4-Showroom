@@ -316,6 +316,7 @@ namespace gt4
 
     struct ContextMenu
     {
+        bool monitorCancelled = false;
         bool monitorPicker = false, monitorHover = false, monitorHeaderHover = false, monitorKeyboard = false;
         int monitorDragLevel = -1, monitorHelpLevel = -1, monitorHelpIndex = -1, monitorHoverLevel = -1,
             monitorHoverIndex = -1, monitorFooter = -1, monitorFooterLevel = 0;

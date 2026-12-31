@@ -346,7 +346,7 @@
         }
 
         void drawVehicleAccount(IDirect3DDevice9* device, float width, float scale, const Entry& entry,
-                                const Paint& paint, int cash)
+                                const Paint& paint, int cash, const Model& model)
         {
             const auto balance = shopMoney(cash);
             SYSTEMTIME date{};
@@ -386,14 +386,24 @@
                 }
                 return color(rgb);
             };
-            std::array<ScreenVertex, 10> marker{};
-            for (size_t i = 0; i < markerStops.size(); ++i)
+            const auto* livery = model.usesLivery() && model.livery < model.liveries.size()
+                                     ? &model.liveries[model.livery]
+                                     : nullptr;
+            if (livery && livery->index >= 0 && livery->texture)
             {
-                const float y = top + barHeight * markerStops[i];
-                marker[2 * i] = {markerX, y, 0, 1, markerColor(glint[i]), 0, 0};
-                marker[2 * i + 1] = {markerX + 12 * scale, y, 0, 1, markerColor(glint[i]), 0, 0};
+                drawSelectionChip(device, {markerX, top, 12 * scale, barHeight}, scale, 1, false, nullptr, 0, livery);
             }
-            device->DrawPrimitiveUP(D3DPT_TRIANGLESTRIP, 8, marker.data(), sizeof(ScreenVertex));
+            else
+            {
+                std::array<ScreenVertex, 10> marker{};
+                for (size_t i = 0; i < markerStops.size(); ++i)
+                {
+                    const float y = top + barHeight * markerStops[i];
+                    marker[2 * i] = {markerX, y, 0, 1, markerColor(glint[i]), 0, 0};
+                    marker[2 * i + 1] = {markerX + 12 * scale, y, 0, 1, markerColor(glint[i]), 0, 0};
+                }
+                device->DrawPrimitiveUP(D3DPT_TRIANGLESTRIP, 8, marker.data(), sizeof(ScreenVertex));
+            }
             text(device, entry.name, nameX + scale, top + 4 * scale, nameSize, color(0, .9f), false, 0, true);
             text(device, entry.name, nameX, top + 3 * scale, nameSize, color(0xFFFFFF), false, 0, true);
             shopDollar(device, coinX + 2 * scale, top + barHeight * .5f, 10 * scale);
@@ -593,7 +603,7 @@
                 }
                 constexpr const char* descriptions[] = {
                     "Wash the vehicle before taking it out", "Adjust the ride height and see the change on the car",
-                    "Choose a set of wheels to suit your vehicle", "Choose compatible bodywork for the vehicle"};
+                    "Choose a set of wheels to suit your vehicle", "Choose compatible upgrades for the vehicle"};
                 detail = descriptions[size_t(shop.section)];
             }
             else if (hasParts)
@@ -611,10 +621,25 @@
                     const float x = (float(tile) + .5f) / 7;
                     const float size = tile == 3 ? .48f : .40f;
                     const auto* geometry = parts(group.partModels[size_t(part.option)]);
+                    if (group.slot == 15 && (!geometry || geometry->empty()))
+                    {
+                        const auto& title = group.options[size_t(part.option)];
+                        const float fontSize = fitted(title, 16 * scale, width * .123f, true);
+                        d3dShopOverlay(device);
+                        shopFadedBand(device, width * (x - .067f), height * .711f, width * .134f, height * .052f,
+                                      .84f * carUi);
+                        text(device, title, x * width, height * .724f, fontSize,
+                             color(tile == 3 ? 0xFFBE35 : 0xFFFFFF, carUi), true, 0, true);
+                        continue;
+                    }
                     float angle = 1.38f;
                     if (wheels)
                     {
                         angle = -1.31f;
+                    }
+                    else if (group.slot == 15)
+                    {
+                        angle = .42f;
                     }
                     else if (group.slot == 0 || group.slot == 14 || group.slot == 44 || group.slot == 45)
                     {
@@ -636,8 +661,8 @@
                 rect(device, left, height * shopTrackY, track, 4 * scale, color(0x302B24, .8f));
                 rect(device, left + (track - thumb) * position, height * shopTrackY, thumb, 4 * scale,
                      color(0xBCBAB2, 1));
-                detail = wheels ? "Choose a wheel to install" : "Browse compatible bodywork and confirm to select";
-                price = shopPartPrice(group.slot);
+                detail = wheels ? "Choose a wheel to install" : "Browse compatible components and confirm to select";
+                price = shopPartPrice(group.slot, group.partModels[size_t(selected.option)]);
             }
             else if (suspension || wash)
             {
@@ -706,7 +731,7 @@
                 const char* explanation = wheels ? "Browse compatible wheels and preview their fit on your vehicle"
                                           : suspension ? "Adjust the ride height and preview your suspension setting"
                                           : wash       ? "Wash away dirt and prepare your vehicle before taking it out"
-                                                       : "Browse compatible body parts and preview them before fitting";
+                                                       : "Browse compatible upgrades before fitting them";
                 const float x = width * .027f;
                 const float size = 16 * scale;
                 float y = height * .197f;
@@ -746,8 +771,9 @@
                     y += 20 * scale;
                 }
             }
-            drawVehicleAccount(device, width, scale, entry, paint, shop.balance - shop.pendingCost());
-            if (price > 0)
+            drawVehicleAccount(device, width, scale, entry, paint, shop.balance - shop.pendingCost(), model);
+            price = shop.priceFor(price);
+            if (hasParts || suspension || wash)
             {
                 const float markScale = scale * (wash ? 1.f : 1.5f);
                 const float x = wash ? width * .09f : width * .025f + 71.25f * scale;
@@ -780,16 +806,21 @@
             {
                 message = detail;
             }
-            drawFooterText(device, width, height, message, describe, model.clock, false, true, describe ? 0 : 3);
+            if (shop.transitionStart < 0. && !message.empty())
+            {
+                drawFooterText(device, width, height, message, describe, model.clock, false, true, describe ? 0 : 3);
+            }
             if (shop.partReview && hasParts)
             {
                 const auto selected = shop.parts[size_t(shop.option)];
                 const auto& group = groups[size_t(selected.group)];
-                const std::string message = "Install " + group.options[size_t(selected.option)] + "?";
+                const bool stock = wheels && selected.option == 0;
+                const std::string message = stock ? "Restore stock wheels?"
+                                                  : "Install " + group.options[size_t(selected.option)] + "?";
                 const std::string priceText =
                     shop.status == "Insufficient funds" || shop.status == "Wait for the preview to finish loading"
                         ? shop.status
-                        : "$" + shopMoney(price) + " charged when you spawn the car";
+                        : price == 0 ? "$0" : "$" + shopMoney(price) + " charged when you spawn the car";
                 constexpr std::array<const char*, 2> buttons{"Cancel", "Confirm"};
                 drawReviewPanel(device, width, height, shop.review.reveal(model.clock),
                                 shop.review.offset(model.clock, height), shopTitle(page), message, priceText,

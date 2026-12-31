@@ -2083,7 +2083,7 @@ namespace gt4
                                     {
                                         finishShopPurchase(spawned, installedParts);
                                     }
-                                    if (!game::applySpawnPlate(spawned, state.plate))
+                                    if (!game::applySpawnPlate(spawned, spawnPlateText(state.plate, state.random)))
                                     {
                                         log("Custom plate could not be created; original vehicle plate retained");
                                     }

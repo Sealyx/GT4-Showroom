@@ -460,6 +460,7 @@
             finishSettings();
             state.shopExitArmed = state.shopReturnNavigation = false;
             state.shop.fromStudioView = state.studioView.active;
+            state.shop.freeCustomization = gallery == Gallery::Main;
             state.shop.request(ShopPage::Menu, state.clock);
             state.cue = Cue::Accept;
             blockActions();
@@ -838,8 +839,20 @@
                            state.shop.open() || state.photo.active || state.searching ||
                            state.spawnReview != SpawnReview::None || state.plateOpen || state.informationOpen ||
                            state.tutorialOpen() || state.page == Page::Extras || state.selectionAdvancePending;
-        const bool upPress = up.poll(key(VK_UP) || pad.up, tick, modal),
-                   downPress = down.poll(key(VK_DOWN) || pad.down, tick, modal);
+        const bool upPress = up.poll(key(VK_UP) || pad.up, tick, true),
+                   downPress = down.poll(key(VK_DOWN) || pad.down, tick, true);
+        const bool previousOption = leftPress || upPress;
+        const bool nextOption = rightPress || downPress;
+        const bool navigating = previousOption || nextOption;
+        const auto follow = [&](const UIRect& target)
+        {
+            if (state.ui.dock && target.w > 0)
+            {
+                const float blend = float(1 - std::exp(-std::max(0., dt) * 14));
+                state.pointerX += ((target.x + target.w * .5f) / W - state.pointerX) * blend;
+                state.pointerY += ((target.y + target.h * .5f) / H - state.pointerY) * blend;
+            }
+        };
         const bool editingText = (state.countryPicker.open && state.countryPicker.editing) ||
                                  (state.plateOpen && state.plateEditing) || (state.searching && state.searchEditing);
         const bool accept = enter.poll(key(VK_RETURN) || (!editingText && key(VK_SPACE)) || pad.accept, tick),
@@ -890,14 +903,15 @@
             const UIRect button{W * .5f - 110 * scale,
                                 H * .5f + 186 * scale + state.vehicleWarningMotion.offset(state.clock, H), 220 * scale,
                                 26 * scale};
-            if (wheel || upPress || downPress)
+            if (wheel || navigating)
             {
                 state.vehicleWarningScroll =
                     std::clamp(state.vehicleWarningScroll +
-                                   (wheel ? (game::at<uint8_t>(rawMouse + 3) ? -1 : 1) : int(downPress) - int(upPress)),
+                                   (wheel ? (game::at<uint8_t>(rawMouse + 3) ? -1 : 1) : int(nextOption) - int(previousOption)),
                                0, renderer.vehicleWarningMaxScroll);
-                state.ui.dock = false;
+                state.ui.dock = !wheel;
             }
+            follow(button);
             if (accept || goBack || context || (click && button.contains(state.pointerX * W, state.pointerY * H)))
             {
                 state.vehicleWarningMotion.dismiss(state.clock);
@@ -927,7 +941,7 @@
                 const float scale = H / 720.f;
                 const float bw = 640 * scale, bh = 182 * scale;
                 const float bx = (W - bw) * .5f, by = (H - bh) * .5f + picker.confirmMotion.offset(state.clock, H);
-                if (leftPress || rightPress)
+                if (navigating)
                 {
                     picker.confirmChoice = 1 - picker.confirmChoice;
                     state.cue = Cue::Move;
@@ -953,6 +967,8 @@
                     state.cue = picker.confirmYes ? Cue::Accept : Cue::Back;
                     blockActions();
                 }
+                follow({bx + bw * .5f + (picker.confirmChoice ? 12 : -192) * scale, by + bh - 48 * scale,
+                        180 * scale, 30 * scale});
                 return;
             }
             const int selectionBefore = picker.selected;
@@ -1007,6 +1023,8 @@
                     picker.editing = false;
                     blockActions();
                 }
+                if (keyboard.open)
+                    follow(keyboard.box(W, H, keyboard.selected));
                 picker.clamp();
                 return;
             }
@@ -1179,7 +1197,7 @@
             const int count = scene.buttons();
             if (!count)
                 return;
-            if (count == 2 && (leftPress || rightPress))
+            if (count == 2 && navigating)
             {
                 scene.choice = 1 - scene.choice;
                 state.ui.dock = true;
@@ -1200,6 +1218,9 @@
                     state.ui.dock = false;
                 }
             }
+            auto target = scene.button(scene.choice, W, H);
+            target.x += scene.entryOffset(state.clock, W);
+            follow(target);
             if (accept || clicked || goBack || context)
             {
                 state.advancePurchase(goBack || context);
@@ -1231,6 +1252,7 @@
                 }
                 state.tutorialFocus = true;
             }
+            follow(button);
             if (goBack || ((accept || (click && button.w > 0)) && state.tutorialFocus))
             {
                 state.closeTutorial(!goBack);
@@ -1276,8 +1298,7 @@
             if (state.ui.dock && state.informationChoice >= 0)
             {
                 const auto target = panel.target(state.informationChoice);
-                state.pointerX = (target.x + target.w * .5f) / W;
-                state.pointerY = (target.y + target.h * .5f) / H;
+                follow(target);
             }
             return;
         }
@@ -1373,6 +1394,7 @@
             }
             if (photo.visuals && (goBack || settingsTap))
             {
+                state.cue = Cue::Back;
                 photo.visuals = false;
                 photo.row = StudioViewPhoto::captureRow;
                 blockActions();
@@ -1423,6 +1445,8 @@
                     photo.row = next;
                     photo.side = 1;
                 }
+                if (leftPress || rightPress)
+                    photo.side = rightPress ? 1 : -1;
                 int direction = int(rightPress) - int(leftPress);
                 bool selected = accept;
                 if (moved || click)
@@ -1459,6 +1483,11 @@
                     state.cue = Cue::Slider;
                     blockActions();
                 }
+                if (photo.visuals && photo.row >= 0 && photo.row < count)
+                {
+                    follow(photo.side ? photo.visualArrow(W, H, photo.row, photo.side)
+                                      : photo.visualItem(W, H, photo.row));
+                }
                 return;
             }
             auto& vehicle = state.ui.vehicle;
@@ -1472,16 +1501,23 @@
             {
                 const auto points = renderer.hotspots(*photoMesh, vehicle);
                 vehicle.focus = points.cycle(vehicle.focus, previousHotspot ? -1 : 1);
-                for (size_t i = 0; i < points.count; ++i)
-                    if (points.items[i].component == vehicle.focus)
-                    {
-                        state.pointerX = points.items[i].x / W;
-                        state.pointerY = points.items[i].y / H;
-                    }
-                state.ui.dock = false;
+                state.ui.dock = true;
                 state.ui.pointerMoved = state.clock;
                 state.cue = Cue::Move;
                 return;
+            }
+            if (photoHotspots && !photo.visuals && state.ui.dock && vehicle.focus >= 0 && !navigating && !moved && !click)
+            {
+                const auto points = renderer.hotspots(*photoMesh, vehicle);
+                for (size_t i = 0; i < points.count; ++i)
+                {
+                    const auto& point = points.items[i];
+                    if (point.component == vehicle.focus)
+                    {
+                        follow({point.x - 1, point.y - 1, 2, 2});
+                        return;
+                    }
+                }
             }
             if (photoHotspots && togglePanels)
             {
@@ -1525,7 +1561,7 @@
                 blockActions();
                 return;
             }
-            if (overPhotoPanel && (click || upPress || downPress || leftPress || rightPress))
+            if ((overPhotoPanel && click) || navigating)
                 vehicle.focus = -1;
             if (photoReset.poll(key('R') || pad.favorites, tick))
             {
@@ -1549,25 +1585,17 @@
                 state.ui.dock = false;
             }
             photo.movingPanel = movePanel;
-            if (!photo.hidden && !movePanel && (upPress || downPress))
+            const bool photoButton = photo.row >= StudioViewPhoto::settingCount;
+            if (!photo.hidden && !movePanel && (upPress || downPress || (photoButton && (leftPress || rightPress))))
             {
                 photo.row =
-                    (photo.row + int(downPress) - int(upPress) + StudioViewPhoto::rowCount) % StudioViewPhoto::rowCount;
+                    (photo.row + int(nextOption) - int(previousOption) + StudioViewPhoto::rowCount) % StudioViewPhoto::rowCount;
                 state.cue = Cue::Move;
             }
             const int direction = int(rightPress) - int(leftPress);
-            if (!photo.hidden && !movePanel && direction)
+            if (!photo.hidden && !movePanel && direction && !photoButton)
             {
-                if (photo.row < StudioViewPhoto::settingCount)
-                {
-                    state.cue = photo.adjust(direction) ? Cue::Slider : Cue::Error;
-                }
-                else
-                {
-                    photo.row = photo.row == StudioViewPhoto::captureRow ? StudioViewPhoto::backRow
-                                                                         : StudioViewPhoto::captureRow;
-                    state.cue = Cue::Move;
-                }
+                state.cue = photo.adjust(direction) ? Cue::Slider : Cue::Error;
             }
             const bool pan = key(VK_SHIFT) || pad.view;
             const bool photoLookDrag = photo.mouseLookDragging(rDown);
@@ -1748,13 +1776,7 @@
                 }
                 blockActions();
             }
-            if (state.ui.dock && state.reviewChoice >= 0)
-            {
-                auto target = spawnReviewButton(W, H, state.reviewChoice, buttonCount);
-                target.y += state.reviewOffset(H);
-                state.pointerX = (target.x + target.w * .5f) / W;
-                state.pointerY = (target.y + target.h * .5f) / H;
-            }
+            dockPointer(state, entries, W, H, dt);
             return;
         }
         if (state.selectionAdvancePending)
@@ -1825,11 +1847,11 @@
                     state.highlightChanged(previousTarget, m.audibleTarget());
                 }
             }
-            if (upPress || downPress)
+            if (upPress || downPress || (m.monitorFooter >= 0 && (leftPress || rightPress)))
             {
                 m.monitorKeyboard = true;
                 const int current = m.monitorFooter < 0 ? std::min(m.sortRow, count) : count + m.monitorFooter;
-                const int next = (current + (downPress ? 1 : -1) + count + 2) % (count + 2);
+                const int next = (current + (nextOption ? 1 : -1) + count + 2) % (count + 2);
                 m.monitorFooterLevel = 1;
                 m.monitorFooter = next < count ? -1 : next - count;
                 if (next < count)
@@ -1838,7 +1860,7 @@
                 }
                 state.cue = Cue::Move;
             }
-            if ((leftPress || rightPress) && m.monitorFooter < 0 && count)
+            else if ((leftPress || rightPress) && m.monitorFooter < 0 && count)
             {
                 m.monitorKeyboard = true;
                 m.sortRow = std::clamp(m.sortRow, 0, count - 1);
@@ -1848,6 +1870,22 @@
                 if (group >= 0 && wanted != m.sliderValue(m.sortRow))
                 {
                     state.cue = selectStudioExtra(group, wanted) ? Cue::Slider : Cue::Error;
+                }
+            }
+            if (state.ui.dock && !state.ui.footerHidden)
+            {
+                if (m.monitorFooter >= 0)
+                {
+                    follow(m.monitorButton(1, m.monitorFooter, W, H));
+                }
+                else if (count)
+                {
+                    const int row = std::clamp(m.sortRow, 0, count - 1);
+                    auto track = m.monitorSlider(row, W, H);
+                    const float value = float(m.sliderValue(row)) / std::max(1, m.sliderMaximum(row));
+                    track.x += track.w * value - 1;
+                    track.w = 2;
+                    follow(track);
                 }
             }
             if (accept || (!state.ui.footerHidden && click && m.monitorFooter >= 0))
@@ -1966,6 +2004,7 @@
         if (state.ui.menu.open)
         {
             auto& m = state.ui.menu;
+            m.monitorCancelled = false;
             const int previousTarget = m.audibleTarget();
             const auto panelState = [&m]()
             {
@@ -2036,19 +2075,21 @@
             {
                 m.hover(state.pointerX * W, state.pointerY * H, W, H);
             }
-            if (upPress)
+            const bool horizontalRows = m.monitorFooter < 0 && !(m.focus() == 1 && m.sliderWindow()) &&
+                                        !(m.focus() == 0 && m.settingsView == SettingsView::Cinematic && m.row == 0);
+            if (upPress || (horizontalRows && leftPress))
             {
                 m.move(0, -1);
             }
-            if (downPress)
+            if (downPress || (horizontalRows && rightPress))
             {
                 m.move(0, 1);
             }
-            if (leftPress)
+            if (!horizontalRows && leftPress)
             {
                 m.move(-1, 0);
             }
-            if (rightPress)
+            if (!horizontalRows && rightPress)
             {
                 m.move(1, 0);
             }
@@ -2061,20 +2102,24 @@
                 m.move(0, 1);
             }
             applySliders();
-            if (accept)
-            {
-                m.monitorKeyboard = true;
-                requestStudioAction(m.activate(state.ui.favoritesOnly));
-            }
             if (click)
             {
                 requestStudioAction(m.click(state.pointerX * W, state.pointerY * H, W, H, state.ui.favoritesOnly));
+            }
+            else if (accept)
+            {
+                m.monitorKeyboard = true;
+                requestStudioAction(m.activate(state.ui.favoritesOnly));
             }
             const auto current = panelState();
             const int target = m.audibleTarget();
             if (state.cue == Cue::None)
             {
-                if (previous != current && (accept || click || rightPress))
+                if (previous != current && m.monitorCancelled)
+                {
+                    state.cue = Cue::Back;
+                }
+                else if (previous != current && (accept || click || rightPress))
                 {
                     state.cue = Cue::Accept;
                 }

@@ -99,6 +99,7 @@
                 if (!customStudioPath.empty())
                 {
                     IconDictionary dictionary;
+                    dictionary.useFallback(iconDictionary);
                     customStudioTexture = dictionary.load(device, customStudioPath, L"custom").texture;
                 }
             }

@@ -23,13 +23,12 @@
         restoreShopParts();
         auto& shop = state.shop;
         const auto& groups = state.ui.menu.customizations;
-        constexpr std::array<int, 7> bodySlots{6, 44, 45, 0, 14, 8, 9};
         bool complete = true;
         for (size_t row = 0; row < groups.size(); ++row)
         {
             const int slot = groups[row].slot;
             const bool matches =
-                wheels ? slot == 34 : std::find(bodySlots.begin(), bodySlots.end(), slot) != bodySlots.end();
+                wheels ? slot == 34 : std::find(shopComponentSlots.begin(), shopComponentSlots.end(), slot) != shopComponentSlots.end();
             if (!matches || shop.confirmedParts[row] == 0)
             {
                 continue;
@@ -48,7 +47,9 @@
         {
             if (shop.confirmedParts[row] > 0)
             {
-                shop.partsCost += shopPartPrice(groups[row].slot);
+                const auto& group = groups[row];
+                const int part = group.partModels[size_t(shop.confirmedParts[row])];
+                shop.partsCost += shop.priceFor(shopPartPrice(group.slot, part));
             }
         }
         shop.status = complete ? (wheels ? "Wheels reset to stock" : "Components reset to stock")
@@ -140,10 +141,10 @@
                     {
                         if (selection.choice > 0)
                         {
-                            total += shopPartPrice(selection.slot);
+                            total += shopPartPrice(selection.slot, selection.partModels[size_t(selection.choice)]);
                         }
                     }
-                    if (total + shop.pendingCost() - shop.partsCost > shop.balance)
+                    if (!shop.freeCustomization && total + shop.pendingCost() - shop.partsCost > shop.balance)
                     {
                         fail("Insufficient funds");
                         return;
@@ -157,8 +158,9 @@
                     {
                         shop.confirmedParts[row] = groups[row].choice;
                     }
-                    shop.partsCost = total;
-                    shop.status = "Selected Charged when you spawn the car";
+                    shop.partsCost = shop.priceFor(total);
+                    const auto part = shop.parts[size_t(shop.option)];
+                    shop.status = "Selected " + groups[size_t(part.group)].options[size_t(part.option)];
                     state.cue = Cue::Accept;
                 }
                 else
@@ -246,6 +248,14 @@
                     return;
                 }
                 shop.option = 0;
+                if (wheels)
+                {
+                    const int fitted = shop.confirmedParts[size_t(shop.parts.front().group)];
+                    if (fitted >= 0 && size_t(fitted) < shop.parts.size())
+                    {
+                        shop.option = fitted;
+                    }
+                }
             }
             shop.request(page, state.clock);
             state.cue = Cue::Accept;
@@ -265,7 +275,7 @@
                 shop.request(ShopPage::Menu, state.clock);
                 return;
             }
-            int target = (shop.option + horizontal + count) % count;
+            int target = (shop.option + (horizontal ? horizontal : vertical) + count) % count;
             if (!held)
             {
                 shop.stripDrag = false;
@@ -292,6 +302,16 @@
             }
             if (accept)
             {
+                const auto part = shop.parts[size_t(shop.option)];
+                if (part.option == shop.confirmedParts[size_t(part.group)])
+                {
+                    const auto& name = groups[size_t(part.group)].options[size_t(part.option)];
+                    shop.status = part.option == 0 ? "Stock wheels are already fitted"
+                                                  : name + " is already fitted";
+                    state.cue = Cue::Error;
+                    blockActions();
+                    return;
+                }
                 previewShopPart(shop.option);
                 shop.partReview = true;
                 shop.review = {state.clock};
@@ -331,7 +351,7 @@
             if (accept)
             {
                 const int other = shop.pendingCost() - (shop.confirmedRideHeight ? TransFender::suspensionPrice : 0);
-                if (shop.rideHeight && other + TransFender::suspensionPrice > shop.balance)
+                if (!shop.freeCustomization && shop.rideHeight && other + TransFender::suspensionPrice > shop.balance)
                 {
                     fail("Insufficient funds");
                 }
@@ -351,7 +371,7 @@
             {
                 shop.status = "Wash already selected";
             }
-            else if (shop.pendingCost() + TransFender::washPrice > shop.balance)
+            else if (!shop.freeCustomization && shop.pendingCost() + TransFender::washPrice > shop.balance)
             {
                 fail("Insufficient funds");
             }

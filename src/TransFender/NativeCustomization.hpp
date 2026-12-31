@@ -202,6 +202,18 @@ namespace gt4::customizationNative
                 return name;
             }
         }
+        if (slot == 15)
+        {
+            switch (id)
+            {
+                case 1009:
+                    return "2x Nitrous";
+                case 1008:
+                    return "5x Nitrous";
+                case 1010:
+                    return "10x Nitrous";
+            }
+        }
         if (const char* name = customizationSlotName(slot))
         {
             return name;

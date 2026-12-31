@@ -31,11 +31,73 @@
             }
             stockSerial = vehicle->serial;
             stockWheel = std::make_unique<Mesh>();
+            // Find the rim face from the hub geometry instead of assuming a particular axle or model orientation
+            constexpr int first = int(CinematicComponent::FrontLeftWheel);
+            size_t mostHubVertices = 0;
+            int wheel = -1;
+            float face = 0;
+            for (int component = first; component <= int(CinematicComponent::RearRightWheel); ++component)
+            {
+                V3 low{1e9f, 1e9f, 1e9f}, high{-1e9f, -1e9f, -1e9f};
+                for (const auto& batch : vehicle->batches)
+                {
+                    if (batch.component != component)
+                        continue;
+                    for (const auto& v : batch.vertices)
+                    {
+                        low.x = std::min(low.x, v.p.x);
+                        low.y = std::min(low.y, v.p.y);
+                        low.z = std::min(low.z, v.p.z);
+                        high.x = std::max(high.x, v.p.x);
+                        high.y = std::max(high.y, v.p.y);
+                        high.z = std::max(high.z, v.p.z);
+                    }
+                }
+                if (high.z <= low.z)
+                    continue;
+                const auto center = (low + high) * .5f;
+                const float radius = (high.z - low.z) * .31f;
+                size_t count = 0;
+                float depth = 0;
+                for (const auto& batch : vehicle->batches)
+                {
+                    if (batch.component != component)
+                        continue;
+                    for (const auto& v : batch.vertices)
+                    {
+                        const auto delta = v.p - center;
+                        if (delta.y * delta.y + delta.z * delta.z < radius * radius)
+                        {
+                            depth += delta.x;
+                            ++count;
+                        }
+                    }
+                }
+                if (wheel < 0 || count > mostHubVertices)
+                {
+                    mostHubVertices = count;
+                    wheel = component;
+                    face = count ? depth / float(count) : center.x;
+                }
+            }
+            if (wheel < 0)
+                return;
             for (const auto& batch : vehicle->batches)
             {
-                if (batch.component == int(CinematicComponent::FrontLeftWheel))
+                if (batch.component == wheel)
                 {
                     stockWheel->batches.push_back(batch);
+                    if (face < 0)
+                    {
+                        auto& vertices = stockWheel->batches.back().vertices;
+                        for (auto& v : vertices)
+                        {
+                            v.p.x = -v.p.x;
+                            v.n.x = -v.n.x;
+                        }
+                        for (size_t i = 2; i < vertices.size(); i += 3)
+                            std::swap(vertices[i - 2], vertices[i - 1]);
+                    }
                     if (batch.texture)
                     {
                         batch.texture->AddRef();
@@ -303,12 +365,13 @@
                           game::field<float>(vehicle, 0x4B0));
             log(detail);
         }
-        if (!state.postSelectionCinematic || !vehicle || !state.shop.pendingCost())
+        if (!state.postSelectionCinematic || !vehicle ||
+            (!state.shop.pendingCost() && !state.shop.confirmedRideHeight && !state.shop.washed))
         {
             return;
         }
-        int* wallet = shopWallet();
-        if (!wallet || *wallet < state.shop.pendingCost())
+        int* wallet = state.shop.pendingCost() ? shopWallet() : nullptr;
+        if (state.shop.pendingCost() && (!wallet || *wallet < state.shop.pendingCost()))
         {
             log("TransFender: balance changed before purchase");
             return;
@@ -331,7 +394,10 @@
             log("Wash spawn purchase: dirt reset to zero after native tuning");
             charge += TransFender::washPrice;
         }
-        *wallet -= charge;
+        if (wallet)
+        {
+            *wallet -= charge;
+        }
     }
     const Mesh* shopPart(int id)
     {

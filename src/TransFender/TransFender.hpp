@@ -34,9 +34,32 @@ namespace gt4
         int group, option;
     };
 
+    inline constexpr std::array<int, 8> shopComponentSlots{6, 44, 45, 0, 14, 8, 9, 15};
+
+    inline int shopPartPrice(int slot, int model)
+    {
+        switch (slot)
+        {
+            case 34:
+                return model < 0 ? 0 : 620;
+            case 15:
+                return model == 1009 ? 200 : model == 1010 ? 1000 : 500;
+            case 44:
+            case 45:
+                return 1000;
+            case 6:
+                return 800;
+            case 16:
+                return 1500;
+            case 17:
+                return 100;
+            default:
+                return 500;
+        }
+    }
+
     template <class Groups> std::vector<ShopPart> shopParts(const Groups& groups, bool wheels)
     {
-        constexpr std::array<int, 7> bodySlots{6, 44, 45, 0, 14, 8, 9};
         std::vector<ShopPart> parts;
         const auto addSlot = [&](int slot)
         {
@@ -44,7 +67,7 @@ namespace gt4
             {
                 if (groups[group].slot == slot)
                 {
-                    for (size_t option = 1; option < groups[group].options.size(); ++option)
+                    for (size_t option = wheels ? 0 : 1; option < groups[group].options.size(); ++option)
                     {
                         parts.push_back({int(group), int(option)});
                     }
@@ -57,9 +80,21 @@ namespace gt4
         }
         else
         {
-            for (int slot : bodySlots)
+            for (int slot : shopComponentSlots)
             {
+                const auto first = parts.size();
                 addSlot(slot);
+                if (slot == 15)
+                {
+                    const auto cost = [&](const ShopPart& part)
+                    {
+                        return shopPartPrice(slot, groups[size_t(part.group)].partModels[size_t(part.option)]);
+                    };
+                    std::stable_sort(parts.begin() + first, parts.end(), [&](const ShopPart& a, const ShopPart& b)
+                    {
+                        return cost(a) < cost(b);
+                    });
+                }
             }
         }
         return parts;
@@ -116,26 +151,6 @@ namespace gt4
         }
     }
 
-    inline int shopPartPrice(int slot)
-    {
-        switch (slot)
-        {
-            case 34:
-                return 620;
-            case 44:
-            case 45:
-                return 1000;
-            case 6:
-                return 800;
-            case 16:
-                return 1500;
-            case 17:
-                return 100;
-            default:
-                return 500;
-        }
-    }
-
     inline std::string shopMoney(int amount)
     {
         std::string result = std::to_string(std::max(0, amount));
@@ -181,9 +196,16 @@ namespace gt4
             return transitionStart >= 0. || washStart >= 0.;
         }
 
+        bool freeCustomization = false;
+
+        int priceFor(int amount) const
+        {
+            return freeCustomization ? 0 : amount;
+        }
+
         int pendingCost() const
         {
-            return partsCost + (confirmedRideHeight ? suspensionPrice : 0) + (washed ? washPrice : 0);
+            return priceFor(partsCost + (confirmedRideHeight ? suspensionPrice : 0) + (washed ? washPrice : 0));
         }
 
         void request(ShopPage next, double now)

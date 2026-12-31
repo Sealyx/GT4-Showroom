@@ -1,5 +1,6 @@
 #pragma once
 #include "BackdropTransform.hpp"
+#include "../UserInterface/IconDictionary.hpp"
 #include "BackgroundArtworkData.hpp"
 #include "../UserInterface/VehicleLogos.hpp"
 #include <fstream>
@@ -21,11 +22,13 @@ namespace gt4
         struct Cached
         {
             IDirect3DTexture9* texture = nullptr;
-            bool checked = false, original = false;
+            bool checked = false;
             uint64_t used = 0;
             size_t bytes = 0;
             std::vector<uint8_t> pixels;
         };
+        IconDictionary* icons = nullptr;
+        VehicleLogos::Image checker;
         std::filesystem::path path;
         bool indexed = false;
         std::map<std::string, Record> records;
@@ -33,7 +36,7 @@ namespace gt4
         struct Read
         {
             int preset = -1;
-            bool okay = false, original = false;
+            bool okay = false;
             std::vector<uint8_t> pixels;
         };
         std::future<Read> pending;
@@ -53,8 +56,7 @@ namespace gt4
             if (result.preset < 0 || result.preset >= int(cache.size()))
                 return;
             auto& slot = cache[size_t(result.preset)];
-            slot.original = result.original;
-            slot.checked = result.original || !result.okay;
+            slot.checked = !result.okay;
             slot.pixels = std::move(result.pixels);
         }
         static uint32_t u32(const uint8_t* p)
@@ -68,25 +70,6 @@ namespace gt4
             uint16_t n;
             std::memcpy(&n, p, 2);
             return n;
-        }
-        static uint32_t checksum(const std::vector<uint8_t>& pixels)
-        {
-            static const auto table = []
-            {
-                std::array<uint32_t, 256> values{};
-                for (unsigned i = 0; i < 256; ++i)
-                {
-                    uint32_t c = i;
-                    for (int bit = 0; bit < 8; ++bit)
-                        c = (c >> 1) ^ ((c & 1) ? 0xedb88320u : 0);
-                    values[i] = c;
-                }
-                return values;
-            }();
-            uint32_t c = ~0u;
-            for (uint8_t b : pixels)
-                c = table[(c ^ b) & 255] ^ (c >> 8);
-            return ~c;
         }
         void index()
         {
@@ -179,13 +162,6 @@ namespace gt4
                                            file.seekg(std::streamoff(record.offset));
                                            result.okay = bool(file.read(reinterpret_cast<char*>(result.pixels.data()),
                                                                         std::streamsize(result.pixels.size())));
-                                           if (result.okay && record.format == D3DFMT_A8R8G8B8 && record.w == 3840 &&
-                                               record.h == 2160 &&
-                                               checksum(result.pixels) == backgroundArtworkChecksums[size_t(preset)])
-                                           {
-                                               result.original = true;
-                                               result.pixels.clear();
-                                           }
                                            return result;
                                        });
                     }
@@ -252,9 +228,13 @@ namespace gt4
         int status(int preset) const
         {
             const auto& slot = cache.at(size_t(preset));
-            return !slot.checked ? 0 : slot.original ? 1 : slot.texture ? 2 : 3;
+            return !slot.checked ? 0 : slot.texture ? 2 : 3;
         }
 #endif
+        void useFallback(IconDictionary& source)
+        {
+            icons = &source;
+        }
         ~BackgroundArtwork()
         {
             reset();
@@ -278,6 +258,11 @@ namespace gt4
                     slot.texture->Release();
                 slot = {};
             }
+            if (checker.texture)
+            {
+                checker.texture->Release();
+                checker = {};
+            }
             records.clear();
             indexed = false;
         }
@@ -295,6 +280,13 @@ namespace gt4
             if (preset < 2 || preset >= 17 || opacity <= 0)
                 return false;
             auto* image = texture(device, preset, frame);
+            if (!image && cache[size_t(preset)].checked && icons)
+            {
+                if (!checker.texture)
+                    checker = icons->placeholder(device, 1024, 576);
+                image = checker.texture;
+                ground = .56f;
+            }
             if (!image)
                 return false;
             IDirect3DStateBlock9* state = nullptr;

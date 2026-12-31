@@ -187,15 +187,15 @@
         }
         else
         {
-            if (upPress || downPress)
+            if (upPress || downPress || (state.searchRow == 1 && (leftPress || rightPress)))
             {
-                const int direction = downPress ? 1 : -1;
+                const int direction = downPress || rightPress ? 1 : -1;
                 state.searchRow = (state.searchRow + direction + 4) % 4;
                 state.searchEditing = state.searchRow == 1;
                 state.searchHover = state.searchRow;
                 state.cue = Cue::Move;
             }
-            if ((leftPress || rightPress) && state.searchRow == 0)
+            else if ((leftPress || rightPress) && state.searchRow == 0)
             {
                 state.searchById = !state.searchById;
                 state.cue = Cue::Move;

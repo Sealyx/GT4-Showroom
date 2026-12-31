@@ -867,6 +867,7 @@
 
     inline void ContextMenu::monitorBack()
     {
+        monitorCancelled = true;
         monitorHover = true;
         monitorHeaderHover = false;
         monitorHelpLevel = monitorHelpIndex = monitorHoverLevel = monitorHoverIndex = monitorFooter = -1;
@@ -1024,6 +1025,7 @@
         if (monitorFooter >= 0)
         {
             const int button = monitorFooter;
+            monitorCancelled = button == 0;
             monitorFooter = -1;
             monitorPicker = false;
             if (level == 0)
@@ -1231,6 +1233,7 @@
         {
             return StudioAction::None;
         }
+        monitorCancelled = true;
         if (monitorPicker)
         {
             monitorPicker = false;

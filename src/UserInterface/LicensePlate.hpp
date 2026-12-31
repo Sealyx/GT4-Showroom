@@ -70,6 +70,20 @@ namespace gt4
         return result;
     }
 
+    template <class Random> std::string spawnPlateText(const std::string& input, Random& random)
+    {
+        if (input.find_first_not_of(' ') != std::string::npos)
+            return input;
+
+        // Give each special plate a one percent chance on blank entries
+        const int roll = std::uniform_int_distribution<int>(0, 99)(random);
+        if (roll == 0)
+            return "46EEK572";
+        if (roll == 1)
+            return "BOB RU";
+        return {};
+    }
+
     template <class Random> std::string randomPlate(Random& random)
     {
         std::uniform_int_distribution<int> digit(0, 9), letter(0, 25);

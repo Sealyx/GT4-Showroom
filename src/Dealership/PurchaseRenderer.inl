@@ -269,8 +269,6 @@
                         text(d, caption, b.x + b.w * .5f, b.y + b.h * .13f, 22 * scale, color(0x101013, alpha), true, 0,
                              true);
                     }
-                    if (i == sequence.choice && s.ui.dock && !leaving && !s.plateOpen)
-                        cursor(d, b.x + b.w * .52f, b.y + b.h * .55f, scale * .85f, alpha);
                 }
             };
             const auto leaveControls = [&](PurchaseStep prior, float progress)
@@ -284,7 +282,7 @@
             const float purchaseUiAlpha =
                 s.purchasePlate && s.plateOpen ? 1.f - .5f * s.plateMotion.reveal(s.clock) : 1.f;
             if (!studioView && !(s.purchasePlate && s.plateOpen))
-                drawVehicleAccount(d, w, scale, e, s.previewPaint(e), s.dealerBalance);
+                drawVehicleAccount(d, w, scale, e, s.previewPaint(e), s.dealerBalance, s);
             if (!studioView)
             {
                 text(d, e.name, w * .50f, h * .066f, 33 * scale, color(0xeeeeee, purchaseUiAlpha), true);
@@ -333,12 +331,18 @@
                     write(name, .20f, y, 20, ink);
                     write(val, .515f, y, 21, ink);
                 };
-                write("â€¢ Engine", .198f, .176f, 22, ink);
+                const auto heading = [&](const char* title, float x, float y, float size)
+                {
+                    rect(d, x * w, y * h + size * .28f * scale, 12 * scale, 12 * scale, ink);
+                    write(title, x + 26 * scale / w, y, size, ink);
+                };
+                heading("Engine", .198f, .176f, 22);
                 row(.231f, "Gears", e.handlingGears ? std::to_string(e.handlingGears) : "--");
                 row(.280f, "Top speed", e.topSpeed > 0 ? std::to_string(int(e.topSpeed)) + " km/h" : "--");
-                row(.329f, "Power", e.power.empty() ? "----" : e.power);
-                row(.378f, "Torque", e.torque.empty() ? "----" : e.torque);
-                write("â€¢ Dimensions and weight", .198f, .425f, 22, ink);
+                const auto figures = engineFigures(e);
+                row(.329f, "Power", figures.power.empty() ? "----" : figures.power);
+                row(.378f, "Torque", figures.torque.empty() ? "----" : figures.torque);
+                heading("Dimensions and weight", .198f, .425f, 22);
                 std::string dims = "--";
                 if (car)
                 {
@@ -348,13 +352,13 @@
                 }
                 row(.482f, "Dimensions", dims);
                 row(.530f, "Weight", e.handlingMass > 0 ? std::to_string(int(e.handlingMass)) + " kg" : "--");
-                write("â€¢ Body", .198f, .579f, 22, ink);
+                heading("Body", .198f, .579f, 22);
                 row(.631f, "Drivetrain",
                     e.handlingDrive == '4'   ? "AWD"
                     : e.handlingDrive == 'F' ? "FWD"
                     : e.handlingDrive == 'R' ? "RWD"
                                              : "--");
-                write("â€¢ Price", .20f, .682f, 20, ink);
+                heading("Price", .20f, .682f, 20);
                 if (a > 0)
                     shopPriceMark(d, w * .527f, h * .699f, scale * .57f * a, true);
                 write(shopMoney(e.price), .545f, .682f, 21, ink);
@@ -378,7 +382,7 @@
                 if (s.pointerVisible && !s.ui.controllerUsed)
                     cursor(d, s.pointerX * w, s.pointerY * h, scale * .85f, 1);
             }
-            if (!s.plateOpen && !s.ui.dock && s.pointerVisible)
+            if (!s.plateOpen && (s.ui.dock || s.pointerVisible))
                 cursor(d, s.pointerX * w, s.pointerY * h, scale * .85f, 1);
             if (step == PurchaseStep::Handoff)
                 rect(d, 0, 0, w, h, color(0, ease((age - .45f) / .80f)));

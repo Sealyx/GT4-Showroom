@@ -7,7 +7,7 @@
 namespace gt4
 // customization state for customization
 // i combined front, rear, skirts, bonnet into one for easier navigation
-// no you don't get hydraulics, stereo and nitrous
+// no you don't get hydraulics or stereo
 {
     inline const char* customizationSlotName(int slot)
     {

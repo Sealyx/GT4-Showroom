@@ -18,7 +18,11 @@
             device->SetSamplerState(0, D3DSAMP_MAGFILTER, D3DTEXF_LINEAR);
             device->SetSamplerState(0, D3DSAMP_MIPFILTER, D3DTEXF_LINEAR);
             const DWORD tint = color(0xffffff, alpha, alpha);
-            if (std::string(name) == "prologue-handling")
+            if (buttonArtwork.missing(name))
+            {
+                rect(device, box.x, box.y, box.w, box.h, tint, image.texture);
+            }
+            else if (std::string(name) == "prologue-handling")
             {
                 const float cap = std::min(box.w * .5f, box.h * .5f);
                 const float u = std::min(.49f, float(image.height) * .5f / image.width);

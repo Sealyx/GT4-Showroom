@@ -9,40 +9,27 @@ namespace gt4
         struct Cached
         {
             VehicleLogos::Image image;
-            bool checked = false, original = false;
+            bool checked = false, missing = false;
         };
         std::filesystem::path path;
         IconDictionary dictionary;
         std::map<std::string, Cached> cache;
-        static uint32_t checksum(const std::vector<uint32_t>& pixels)
-        {
-            static const auto table = []
-            {
-                std::array<uint32_t, 256> values{};
-                for (unsigned i = 0; i < 256; ++i)
-                {
-                    uint32_t c = i;
-                    for (int b = 0; b < 8; ++b)
-                        c = (c >> 1) ^ ((c & 1) ? 0xedb88320u : 0);
-                    values[i] = c;
-                }
-                return values;
-            }();
-            uint32_t c = ~0u;
-            const auto* bytes = reinterpret_cast<const uint8_t*>(pixels.data());
-            for (size_t i = 0; i < pixels.size() * 4; ++i)
-                c = table[(c ^ bytes[i]) & 255] ^ (c >> 8);
-            return ~c;
-        }
-
     public:
 #ifdef BODY_REVIEW
         int status(const std::string& name) const
         {
             const auto& slot = cache.at(name);
-            return !slot.checked ? 0 : slot.original ? 1 : slot.image.texture ? 2 : 3;
+            return !slot.checked ? 0 : slot.image.texture ? 2 : 3;
         }
 #endif
+        void useFallback(IconDictionary& icons)
+        {
+            dictionary.useFallback(icons);
+        }
+        bool missing(const char* name) const
+        {
+            return cache.at(name).missing;
+        }
         ~ButtonArtwork()
         {
             reset();
@@ -75,13 +62,13 @@ namespace gt4
             unsigned w = 0, h = 0;
             std::vector<uint32_t> pixels;
             if (!dictionary.pixels(path, name, w, h, pixels) || pixels.size() > 4194304)
-                return slot.image;
-            const size_t index = size_t(found - buttonArtworkNames.begin());
-            if (found != buttonArtworkNames.end() && w == buttonArtworkWidths[index] &&
-                h == buttonArtworkHeights[index] && checksum(pixels) == buttonArtworkChecksums[index])
             {
-                slot.original = true;
-                return slot.image;
+                const size_t index = size_t(found - buttonArtworkNames.begin());
+                w = index < buttonArtworkNames.size() ? buttonArtworkWidths[index] : 512;
+                h = index < buttonArtworkNames.size() ? buttonArtworkHeights[index] : 64;
+                if (!dictionary.missing(w, h, pixels))
+                    return slot.image;
+                slot.missing = true;
             }
             bool mips = SUCCEEDED(device->CreateTexture(w, h, 0, D3DUSAGE_AUTOGENMIPMAP, D3DFMT_A8R8G8B8,
                                                         D3DPOOL_MANAGED, &slot.image.texture, nullptr));
