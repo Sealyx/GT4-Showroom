@@ -63,8 +63,16 @@ namespace gt4
             refreshMusicTracks();
         return track >= 1 && track <= maximumMusicTrack && musicTrackPresence[size_t(track)];
     }
+    inline constexpr int lavenderTrack = 29, pursuitTrack = 30;
+    inline bool streamTrack(int id)
+    {
+        return id == 2 || id == lavenderTrack || id == pursuitTrack;
+    }
     inline int validatedMusicTrack(int track)
     {
-        return musicTrackAvailable(track) ? track : 1;
+        if (track == pursuitTrack || (track == lavenderTrack && GetFileAttributesW(
+                (musicTrackFolder / L"track-PL.wav").c_str()) != INVALID_FILE_ATTRIBUTES))
+            return track;
+        return musicTrackAvailable(track) ? track : (musicTrackAvailable(2) ? 2 : 1);
     }
 }

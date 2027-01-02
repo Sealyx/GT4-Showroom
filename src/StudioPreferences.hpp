@@ -657,8 +657,8 @@ namespace gt4
                 text << "Recommended";
             text << "\n";
             if (!key)
-                text << "; Music for the keyboard-accessed showroom only: 1-28; missing files use Track 1\nMusic="
-                     << validatedMusicTrack(int(GetPrivateProfileIntW(L"Main", L"Music", 1, path.c_str()))) << "\n";
+                text << "; Music for the keyboard-accessed showroom only: 1-28, 29=Pearl Lavender, 30=User Track Player; default 2\nMusic="
+                     << validatedMusicTrack(int(GetPrivateProfileIntW(L"Main", L"Music", 2, path.c_str()))) << "\n";
             if (!key)
                 text << "; Music for Prologue style; independent of the Default-style context track\nPrologueMusic="
                      << validatedMusicTrack(int(GetPrivateProfileIntW(L"Main", L"PrologueMusic", 9, path.c_str())))

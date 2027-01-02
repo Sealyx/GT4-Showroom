@@ -60,14 +60,14 @@ namespace gt4
     inline constexpr unsigned basicCars = classBit(Poor) | classBit(Normal);
     inline constexpr unsigned twoWheels = classBit(Moped) | classBit(Motorbikes) | classBit(Bikes);
     inline constexpr GalleryProfile galleries[]{
-        {L"Main", "San Andreas Motor Collection", "", {}, {}, {}, 1, 0x7fff, true, 0.f},
+        {L"Main", "San Andreas Motor Collection", "", {}, {}, {}, 2, 0x7fff, true, 0.f},
         {L"WangCars",
          "Wang Cars",
          "Press ~k~~VEHICLE_ENTER_EXIT~ to view the Wang Cars vehicle gallery.",
          {-1954, 293, 41},
          {-1928, 269, 40},
          {-1937, 231, 34},
-         2,
+         6,
          basicCars | classBit(Rich) | classBit(Moped) | classBit(Motorbikes),
          true,
          pi},
@@ -77,7 +77,7 @@ namespace gt4
          {2132, -1148, 24},
          {2132, -1128, 25},
          {2132, -1128, 25},
-         2,
+         6,
          basicCars,
          false,
          .785398f},
@@ -97,7 +97,7 @@ namespace gt4
          {543, -1292, 17},
          {529, -1321, 17},
          {529, -1321, 17},
-         2,
+         6,
          0,
          false,
          2.51327f},
@@ -107,7 +107,7 @@ namespace gt4
          {-1660, 1209, 21},
          {-1648, 1223, 6},
          {-1648, 1223, 6},
-         2,
+         6,
          classBit(Rich) | classBit(Executive) | classBit(Motorbikes),
          false,
          -2.4279f},
@@ -117,7 +117,7 @@ namespace gt4
          {2200, 1391, 10},
          {2168, 1410, 10},
          {2168, 1410, 10},
-         2,
+         6,
          0x7fff,
          false,
          0.0f}};
@@ -212,7 +212,7 @@ namespace gt4
     {
         bool enabled = true;
         unsigned allowed = 0;
-        int music = 1;
+        int music = 2;
         uint64_t countries = 0;
         std::vector<int> models;
         std::vector<std::string> modelTokens;

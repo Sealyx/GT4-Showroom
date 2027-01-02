@@ -262,7 +262,8 @@
             }
             if (branch == MenuBranch::Music)
             {
-                return "Track " + std::to_string(musicChoice);
+                return musicChoice == lavenderTrack ? "Pearl Lavender" :
+                       musicChoice == pursuitTrack ? "User Track Player" : "Track " + std::to_string(musicChoice);
             }
             if (branch == MenuBranch::Background)
             {

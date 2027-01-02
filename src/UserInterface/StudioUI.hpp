@@ -365,7 +365,7 @@ namespace gt4
         bool shadows = true, carLogo = false, brandLogo = false, displayModelId = false, displayModelName = false;
         int order = 5, countryFilter = -1, classFilter = -1;
         uint64_t countryMask = 0, classMask = 0;
-        int musicChoice = 1;
+        int musicChoice = 2, musicAtOpen = 2;
         int unitFormat = 0, backgroundChoice = 0, styleChoice = 0;
         bool japaneseCategory = false, bikeCategory = false;
         int antialiasing = 2, ambientOcclusion = 2;
@@ -679,6 +679,13 @@ namespace gt4
                             tracks.push_back({"Track " + std::to_string(track), StudioAction::Music, track,
                                               MenuBranch::None, musicChoice == track});
                     }
+                    if ((pearlLavenderUnlocked || backgroundChoice == PearlLavenderBackground) &&
+                        validatedMusicTrack(lavenderTrack) == lavenderTrack)
+                        tracks.push_back({"Pearl Lavender", StudioAction::Music, lavenderTrack,
+                                          MenuBranch::None, musicChoice == lavenderTrack});
+                    if (hotPursuitUnlocked || styleChoice == 2)
+                        tracks.push_back({"User Track Player", StudioAction::Music, pursuitTrack,
+                                          MenuBranch::None, musicChoice == pursuitTrack});
                     return tracks;
                 }
                 case MenuBranch::Background:

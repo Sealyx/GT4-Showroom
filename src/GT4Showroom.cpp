@@ -133,6 +133,18 @@ namespace gt4
     StudioConfig studioConfig;
     Gallery gallery = Gallery::Main;
     GalleryOptions galleryOptions;
+
+    int showroomTrack(int style, int background, int prologue)
+    {
+        if (style == 2) return pursuitTrack;
+        if (style == 1) return prologue;
+        if (background == PearlLavenderBackground) return validatedMusicTrack(lavenderTrack);
+        const int normal = galleryOptions.music;
+        if ((normal == pursuitTrack && !state.ui.hotPursuitUnlocked) ||
+            (normal == lavenderTrack && !state.ui.pearlLavenderUnlocked))
+            return 2;
+        return normal;
+    }
     VariantConfig variantConfig;
     bool dealerShopVisited = false;
     bool allowedHere(const Entry& entry)
@@ -358,12 +370,9 @@ namespace gt4
         state.ui.showroomStyle = galleryStyle(ini.c_str(), gallery, mainStyleChoice);
         if (state.ui.showroomStyle == 2 && !state.ui.hotPursuitUnlocked)
             state.ui.showroomStyle = 0;
-        state.ui.menu.musicChoice =
-            state.ui.showroomStyle == 1
-                ? validatedMusicTrack(int(GetPrivateProfileIntW(
+        state.ui.menu.musicChoice = showroomTrack(state.ui.showroomStyle, state.ui.backgroundStyle(), validatedMusicTrack(int(GetPrivateProfileIntW(
                       L"Main", L"PrologueMusic", 9,
-                      (std::filesystem::path(base) / L"GT4Showroom/settings/settings.ini").c_str())))
-                : galleryOptions.music;
+                      (std::filesystem::path(base) / L"GT4Showroom/settings/settings.ini").c_str()))));
         state.ui.mainDefaultBackground = galleryBackground(ini.c_str(), Gallery::Main);
         studioConfig = readStudioConfig(ini);
         studioConfig.sort = menuSort(state.ui.sortMode);
@@ -518,12 +527,9 @@ namespace gt4
             state.ui.showroomStyle = galleryStyle(ini.c_str(), gallery, mainStyleChoice);
             if (state.ui.showroomStyle == 2 && !state.ui.hotPursuitUnlocked)
                 state.ui.showroomStyle = 0;
-            state.ui.menu.musicChoice =
-                state.ui.showroomStyle == 1
-                    ? validatedMusicTrack(int(GetPrivateProfileIntW(
+            state.ui.menu.musicChoice = showroomTrack(state.ui.showroomStyle, state.ui.backgroundStyle(), validatedMusicTrack(int(GetPrivateProfileIntW(
                           L"Main", L"PrologueMusic", 9,
-                          (std::filesystem::path(base) / L"GT4Showroom/settings/settings.ini").c_str())))
-                    : galleryOptions.music;
+                          (std::filesystem::path(base) / L"GT4Showroom/settings/settings.ini").c_str()))));
             state.ui.mainDefaultBackground = galleryBackground(ini.c_str(), Gallery::Main);
             rebuildCatalogueView(mainVehicle);
             selectedExtras.clear();
@@ -1432,12 +1438,9 @@ namespace gt4
         state.ui.showroomStyle = galleryStyle(ini.c_str(), gallery, mainStyleChoice);
         if (state.ui.showroomStyle == 2 && !state.ui.hotPursuitUnlocked)
             state.ui.showroomStyle = 0;
-        state.ui.menu.musicChoice =
-            state.ui.showroomStyle == 1
-                ? validatedMusicTrack(int(GetPrivateProfileIntW(
+        state.ui.menu.musicChoice = showroomTrack(state.ui.showroomStyle, state.ui.backgroundStyle(), validatedMusicTrack(int(GetPrivateProfileIntW(
                       L"Main", L"PrologueMusic", 9,
-                      (std::filesystem::path(base) / L"GT4Showroom/settings/settings.ini").c_str())))
-                : galleryOptions.music;
+                      (std::filesystem::path(base) / L"GT4Showroom/settings/settings.ini").c_str()))));
         state.ui.mainDefaultBackground = galleryBackground(ini.c_str(), Gallery::Main);
         studioConfig = readStudioConfig(ini);
         studioConfig.sort = menuSort(state.ui.sortMode);
@@ -1831,12 +1834,9 @@ namespace gt4
                 pause.begin();
                 suspended = true;
                 blockActions();
-                state.ui.menu.musicChoice =
-                    state.ui.showroomStyle == 1
-                        ? validatedMusicTrack(int(GetPrivateProfileIntW(
+                state.ui.menu.musicChoice = showroomTrack(state.ui.showroomStyle, state.ui.backgroundStyle(), validatedMusicTrack(int(GetPrivateProfileIntW(
                               L"Main", L"PrologueMusic", 9,
-                              (std::filesystem::path(base) / L"GT4Showroom/settings/settings.ini").c_str())))
-                        : galleryOptions.music;
+                              (std::filesystem::path(base) / L"GT4Showroom/settings/settings.ini").c_str()))));
                 audio.chooseMusic(state.ui.menu.musicChoice, gameWindow(), base + L"GT4Showroom/audio/");
                 audio.setTransitionGain(gallery == Gallery::Main ? 1.f : 0.f);
                 audio.start(gallery != Gallery::Main);
@@ -2900,12 +2900,9 @@ namespace gt4
         state.ui.showroomStyle = galleryStyle(ini.c_str(), gallery, mainStyleChoice);
         if (state.ui.showroomStyle == 2 && !state.ui.hotPursuitUnlocked)
             state.ui.showroomStyle = 0;
-        state.ui.menu.musicChoice =
-            state.ui.showroomStyle == 1
-                ? validatedMusicTrack(int(GetPrivateProfileIntW(
+        state.ui.menu.musicChoice = showroomTrack(state.ui.showroomStyle, state.ui.backgroundStyle(), validatedMusicTrack(int(GetPrivateProfileIntW(
                       L"Main", L"PrologueMusic", 9,
-                      (std::filesystem::path(base) / L"GT4Showroom/settings/settings.ini").c_str())))
-                : galleryOptions.music;
+                      (std::filesystem::path(base) / L"GT4Showroom/settings/settings.ini").c_str()))));
         state.ui.mainDefaultBackground = galleryBackground(ini.c_str(), Gallery::Main);
         studioConfig = readStudioConfig(ini);
         studioConfig.sort = menuSort(state.ui.sortMode);

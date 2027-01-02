@@ -82,12 +82,14 @@
             ui.showroomStyle = galleryStyle(ini.c_str(), gallery, 0);
         }
         const auto styleMusicPath = (std::filesystem::path(base) / L"GT4Showroom/settings/settings.ini").wstring();
-        const int prologueTrack =
-            validatedMusicTrack(int(GetPrivateProfileIntW(L"Main", L"PrologueMusic", 9, styleMusicPath.c_str())));
         if (ui.menu.closeResult < 0)
         {
-            ui.menu.musicChoice = ui.menuPreferences.showroomStyle == 1 ? prologueTrack : galleryOptions.music;
+            ui.menu.musicChoice = ui.menu.musicAtOpen;
             audio.chooseMusic(ui.menu.musicChoice, gameWindow(), base + L"GT4Showroom/audio/");
+        }
+        else if (ui.showroomStyle == 2 || (ui.showroomStyle == 0 && ui.backgroundStyle() == PearlLavenderBackground))
+        {
+            // Leave the regular gallery choice intact while a special scene is active
         }
         else if (ui.showroomStyle == 1)
         {
@@ -178,6 +180,7 @@
             ui.menuDealerRaw = original;
         }
         ui.menuStyleEdited = false;
+        ui.menu.musicAtOpen = ui.menu.musicChoice;
         ui.menuPreferences = ui.preferences();
         readGameVolume(ui.menu.volume);
         ui.menuVolume = ui.menu.volume;
@@ -335,10 +338,7 @@
                 state.ui.menuStyleEdited = true;
                 state.ui.showroomStyle = std::clamp(state.ui.menu.choice, 0, studioStyleCount - 1);
                 const auto path = (std::filesystem::path(base) / L"GT4Showroom/settings/settings.ini").wstring();
-                state.ui.menu.musicChoice =
-                    state.ui.showroomStyle == 1
-                        ? validatedMusicTrack(int(GetPrivateProfileIntW(L"Main", L"PrologueMusic", 9, path.c_str())))
-                        : galleryOptions.music;
+                state.ui.menu.musicChoice = showroomTrack(state.ui.showroomStyle, state.ui.backgroundStyle(), validatedMusicTrack(int(GetPrivateProfileIntW(L"Main", L"PrologueMusic", 9, path.c_str()))));
                 audio.chooseMusic(state.ui.menu.musicChoice, gameWindow(), base + L"GT4Showroom/audio/");
             }
             state.ui.syncMenuPresentation();
@@ -372,7 +372,13 @@
                 else
                     log("Could not save dealership background");
             }
+            const bool wasPearl = state.ui.backgroundStyle() == PearlLavenderBackground;
             state.ui.chooseBackground(state.ui.menu.choice);
+            if (wasPearl != (state.ui.backgroundStyle() == PearlLavenderBackground))
+            {
+                state.ui.menu.musicChoice = showroomTrack(0, state.ui.backgroundStyle(), 9);
+                audio.chooseMusic(state.ui.menu.musicChoice, gameWindow(), base + L"GT4Showroom/audio/");
+            }
             state.ui.syncMenuPresentation();
             state.ui.menu.open = true;
             state.ui.menu.selectedAction();

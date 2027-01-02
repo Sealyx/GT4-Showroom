@@ -24,7 +24,7 @@ for %%F in (buffer hook trampoline hde\hde32) do (
 set "INC=-Isrc -Ithird_party/minhook/include -Isrc/Cinematic -Isrc/Cinematic/CinematicStudio -Isrc/Dealership -Isrc/Rendering -Isrc/Rendering/NativeStudio -Isrc/SecretStuff -Isrc/TransFender -Isrc/UserInterface"
 "%BIN%\%CXX%" -m32 -std=c++17 -O2 -shared -static %INC% src\GT4Showroom.cpp ^
     "%OUT%\buffer.o" "%OUT%\hook.o" "%OUT%\trampoline.o" "%OUT%\hde32.o" ^
-    -ld3d9 -ld3dcompiler -lgdiplus -ldsound -lwinmm -ldxguid -lole32 -lwindowscodecs ^
+    -ld3d9 -ld3dcompiler -lgdiplus -ldsound -lwinmm -ldxguid -lole32 -lmfplat -lmfreadwrite -lwindowscodecs ^
     -lcomdlg32 -lshlwapi -ladvapi32 -luser32 -lgdi32 -lmfuuid -Wl,--kill-at ^
     -o "%OUT%\GT4Showroom.asi" || goto fail
 echo.

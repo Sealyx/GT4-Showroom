@@ -3,6 +3,7 @@
 #include "AssetPaths.hpp"
 #include "AudioLevels.hpp"
 #include "MusicInput.hpp"
+#include "MusicStream.hpp"
 #ifndef WIN32_LEAN_AND_MEAN
 #define WIN32_LEAN_AND_MEAN
 #endif
@@ -192,7 +193,8 @@ namespace gt4
         IDirectSound8* ds = nullptr;
         IDirectSoundBuffer* bed = nullptr;
         IDirectSoundBuffer* shopBed = nullptr;
-        int musicTrack = 1, loadedMusicTrack = 1, pendingMusicTrack = 0, failedMusicTrack = 0;
+        MusicStream stream;
+        int musicTrack = 2, loadedMusicTrack = 0, pendingMusicTrack = 0, failedMusicTrack = 0;
         std::wstring musicFolder;
         uint64_t musicRequestedAt = 0;
         struct MusicDecode
@@ -337,11 +339,12 @@ namespace gt4
 
         IDirectSoundBuffer* activeBed() const
         {
-            return shopMusic ? shopBed : bed;
+            return shopMusic ? shopBed : (streamTrack(musicTrack) ? nullptr : bed);
         }
 
         void playBed()
         {
+            if (!shopMusic && streamTrack(musicTrack)) return;
             if (waitForChosenTrack && !shopMusic && loadedMusicTrack != musicTrack)
                 return;
             if (!shopMusic && loadedMusicTrack == musicTrack)
@@ -508,7 +511,7 @@ namespace gt4
             }
             if (studio)
             {
-                if (!bed)
+                if (!bed && !streamTrack(musicTrack))
                 {
                     constexpr size_t limit = 64 * 1024 * 1024;
                     const auto track = folder + L"track-" + std::to_wstring(musicTrack) + L".wav";
@@ -608,8 +611,17 @@ namespace gt4
         {
             track = validatedMusicTrack(track);
             musicFolder = folder;
-            if (musicTrack == track && bed)
+            if (musicTrack == track && (bed || (ds && streamTrack(track))))
                 return;
+            stream.clear();
+            if (streamTrack(track) && bed)
+            {
+                bed->Stop();
+                bed->Release();
+                bed = nullptr;
+                bedPlaying = false;
+                loadedMusicTrack = 0;
+            }
             musicTrack = track;
             failedMusicTrack = 0;
             musicRequestedAt = GetTickCount64();
@@ -663,7 +675,7 @@ namespace gt4
                     }
                 }
             }
-            if (ds && !pendingMusic.valid() && musicTrack != loadedMusicTrack && musicTrack != failedMusicTrack &&
+            if (ds && !streamTrack(musicTrack) && !pendingMusic.valid() && musicTrack != loadedMusicTrack && musicTrack != failedMusicTrack &&
                 GetTickCount64() - musicRequestedAt >= 120)
             {
                 pendingMusicTrack = musicTrack;
@@ -702,6 +714,7 @@ namespace gt4
                 bedPlaying = false;
             }
             exitMusicFade = {};
+            if (restart && streamTrack(musicTrack)) stream.clear();
             if (restart)
                 musicStarted = false;
             waitForChosenTrack = !shopMusic && loadedMusicTrack != musicTrack;
@@ -823,6 +836,13 @@ namespace gt4
                 musicGain = exitMusicFade.gain(tick);
             else
                 musicGain += std::clamp(target - musicGain, -dt / .15f, dt / .15f);
+            const bool streaming = streamTrack(musicTrack) && !shopMusic && !prizeActive && !failureActive;
+            if (streamTrack(musicTrack))
+            {
+                const auto gain = musicGain * (exiting ? 1.f : transitionGain);
+                stream.update(musicTrack, musicFolder, streaming && focused && enabled && (running || exiting)
+                    ? mixedVolume(masterVolume, bedVolume, gameRadioVolume, gain) : DSBVOLUME_MIN);
+            }
             if (auto* active = activeBed(); active && bedPlaying)
             {
                 const HRESULT result = active->SetVolume(mixedVolume(masterVolume, bedVolume, gameRadioVolume,
@@ -972,7 +992,7 @@ namespace gt4
 #endif
         bool musicReady() const
         {
-            return activeBed() != nullptr;
+            return (!shopMusic && streamTrack(musicTrack)) || activeBed() != nullptr;
         }
 
         bool effectsReady() const
@@ -1111,6 +1131,7 @@ namespace gt4
 
         void stop()
         {
+            stream.clear();
             exitMusicFade = {};
             endFailure();
             prizeActive = false;
@@ -1134,6 +1155,7 @@ namespace gt4
 
         void close()
         {
+            stream.clear();
             if (pendingMusic.valid())
             {
                 pendingMusic.wait();
